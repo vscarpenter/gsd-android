@@ -474,7 +474,7 @@
       "headline": "Pick today's top three and clear the backlog with a weekly sweep.",
       "new": [
         "Pin up to three tasks above the matrix to keep today's priorities in view.",
-        "Open Weekly sweep in Browse to review overdue and stale tasks one at a time. Set an optional weekly reminder in Settings."
+        "Start Weekly sweep from Settings to review overdue and stale tasks one at a time. You can also turn on a weekly reminder."
       ],
       "improved": [
         "Set how early to get a reminder for each task, or use your default.",

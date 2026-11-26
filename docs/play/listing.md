@@ -36,7 +36,7 @@ or drag tasks between quadrants on a tablet.
 
 ## 0.12.0 release notes (en-US)
 
-Pick up to three tasks to keep at the top of your matrix. Use Weekly sweep in Browse to review overdue and stale tasks, with an optional weekly reminder. Set how early each task reminds you. Trash now shows when selection mode is active and announces it to screen readers. Sync checks for newer edits on other devices, and undoing a move to Trash cancels its pending synced delete.
+Pick up to three tasks to keep at the top of your matrix. Start Weekly sweep from Settings to review overdue and stale tasks, and turn on a weekly reminder if you want one. Set how early each task reminds you. Trash now shows when selection mode is active and announces it to screen readers. Sync checks for newer edits on other devices, and undoing a move to Trash cancels its pending synced delete.
 
 ## Screenshot shot-list
 Phone (min 2, target 6): 1) Matrix with a few tasks per quadrant (light), 2) capture bar mid-type
