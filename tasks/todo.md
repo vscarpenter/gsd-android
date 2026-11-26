@@ -1,5 +1,31 @@
 # GSD Android — progress
 
+## Resuming From Here (2026-11-25): 0.12.0 Play candidate
+
+The signed `dev.vinny.gsd` candidate is 0.12.0 (build 15), target SDK 36 and minimum SDK 31.
+Build 14 was previously submitted to Alpha. This candidate keeps 1.0.0 available for the production release.
+
+- Built from `d586396` on `release/0.12.0`. The AAB, test APK, R8 map, and checksums are in
+  `build/play-release/0.12.0/`. Bundletool validated the AAB and generated working split APKs.
+  The AAB and APK match the recorded Play upload certificate. The AAB requests 16 KB alignment,
+  all eight native libraries have 16 KB load segments, and the signed APK passed zip alignment.
+- 653 JVM tests passed on the final source. The full Android 16 emulator run passed 341 app and 93
+  store tests. After fixing the initial Today layout, 55 focused emulator tests passed. Release
+  lint has zero errors and 41 warnings. The canonical What's New tests passed 163 cases on
+  the companion web branch `release/android-0.12.0` at `649e1c6a`.
+- Installed the final signed APK over a local rebuild of the submitted 0.11.0 commit. Tasks and
+  tags survived. The post-update cue opened the correct notes and Today stayed visible on return.
+  Verified adding a Today pick and opening the four-quadrant layout at tablet size.
+  The phone Matrix remained usable in dark mode at 2× text. The Dashboard navigation label
+  ellipsizes at 2× and in the tablet-size check with the emulated phone cutout.
+  On the earlier 0.12.0 build, also ran Weekly sweep, pinned the Today's Focus widget, opened its
+  task list from the launcher, and tapped a real scheduled reminder to open its task.
+  Installed splits from the final AAB on Android 16 with 16 KB pages and compatibility mode disabled.
+- Use the en-US notes in [Play listing](../docs/play/listing.md) and compare the Console's
+  declaration with [Data safety](../docs/play/data-safety.md). Verify the highest used version
+  code and track availability in Play Console before uploading. Production access, the Play
+  pre-launch report, and signed-in sync and TalkBack on a physical device remain to be verified.
+
 ## Resuming From Here (2026-11-19): native sync ports, two phases on stacked branches
 
 Non-trivial, spec and plan `plans/2026-11-19-native-sync-ports.md` (Part 1 binds; D1 to D7). Web gsd-taskmanager #717
