@@ -57,7 +57,7 @@ internal fun AccountGroup(container: AppContainer, onOpenHistory: () -> Unit) {
     val email by container.prefs.lastOwnerEmail.collectAsStateWithLifecycle(initialValue = null)
     val authProvider by container.prefs.lastAuthProvider.collectAsStateWithLifecycle(initialValue = null)
     var deleteOpen by remember { mutableStateOf(false) }
-    var signInError by remember { mutableStateOf<String?>(null) }
+    var signInFailed by remember { mutableStateOf(false) }
     val deletionMessage by container.accountDeletionMessage.collectAsStateWithLifecycle()
 
     fun deleteAccount(eraseLocal: Boolean) {
@@ -78,15 +78,16 @@ internal fun AccountGroup(container: AppContainer, onOpenHistory: () -> Unit) {
 
     fun launchProvider(provider: String) {
         scope.launch {
-            signInError = null
+            signInFailed = false
             container.accountDeletionMessage.value = null
-            if (!openSignIn(container, context, provider)) signInError = context.getString(R.string.sign_in_error)
+            signInFailed = !openSignIn(container, context, provider)
         }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GroupLabel(R.string.settings_account)
         if (!signedIn) {
+            val signInError = if (signInFailed) stringResource(R.string.sign_in_error) else null
             SignedOutAccount(sessionExpired, signInError) { launchProvider(it) }
         } else {
             email?.let { address ->

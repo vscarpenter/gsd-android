@@ -1,6 +1,9 @@
 package dev.vinny.gsd.browse
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -21,6 +24,7 @@ class TrashScreenTest {
     val rule = createComposeRule()
 
     private val t0 = Instant.parse("2026-07-19T12:00:00.000Z")
+    private val trashRowCheckbox = isToggleable() and !hasContentDescription("Select tasks")
 
     private fun trashedTask(title: String) =
         Task(title = title, urgent = false, important = false, createdAt = t0, updatedAt = t0)
@@ -149,14 +153,16 @@ class TrashScreenTest {
                 )
             }
         }
-        rule.onNodeWithContentDescription("Select tasks").performClick()
+        val select = rule.onNodeWithContentDescription("Select tasks")
+        select.assertIsOff().performClick().assertIsOn()
         // Selection mode hides the per-row Restore/Delete permanently buttons — the
         // row checkboxes are the selection UI; check both.
-        rule.onAllNodes(isToggleable())[0].performClick()
-        rule.onAllNodes(isToggleable())[1].performClick()
+        rule.onAllNodes(trashRowCheckbox)[0].performClick()
+        rule.onAllNodes(trashRowCheckbox)[1].performClick()
         rule.onNodeWithText("2 selected").assertIsDisplayed()
 
         rule.onNodeWithText("Restore").performClick() // the bulk bar's — no per-row buttons in this mode
+        select.assertIsOff()
         assertEquals(setOf(taskA.id, taskB.id), restored.toSet())
     }
 
@@ -177,8 +183,8 @@ class TrashScreenTest {
             }
         }
         rule.onNodeWithContentDescription("Select tasks").performClick()
-        rule.onAllNodes(isToggleable())[0].performClick()
-        rule.onAllNodes(isToggleable())[1].performClick()
+        rule.onAllNodes(trashRowCheckbox)[0].performClick()
+        rule.onAllNodes(trashRowCheckbox)[1].performClick()
 
         rule.onNodeWithText("Delete permanently").performClick() // bulk bar button — only match while dialog is closed
         assertEquals(emptyList(), deleted) // confirmation dialog gates it
@@ -213,7 +219,7 @@ class TrashScreenTest {
         rule.onNodeWithText("1 day left").assertIsDisplayed()
 
         rule.onNodeWithContentDescription("Select tasks").performClick()
-        rule.onAllNodes(isToggleable())[0].performClick()
+        rule.onAllNodes(trashRowCheckbox)[0].performClick()
         rule.onNodeWithText("Delete permanently").performClick()
         rule.onNodeWithText("Delete 1 task?").assertIsDisplayed()
     }

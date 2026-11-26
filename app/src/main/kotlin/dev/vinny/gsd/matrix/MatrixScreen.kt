@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.setValue
@@ -119,13 +120,14 @@ fun MatrixScreen(
         if (ValueAnimator.areAnimatorsEnabled()) listState.animateScrollToItem(index) else listState.scrollToItem(index)
     }
     val appContext = androidx.compose.ui.platform.LocalContext.current
+    val taskNotFound by rememberUpdatedState(stringResource(R.string.task_not_found))
     LaunchedEffect(Unit) {
         container.palette.openTaskRequests.collect { taskId ->
             if (taskId != null) {
                 editorViewModel.openExisting(taskId, onMissing = {
                     android.widget.Toast.makeText(
                         appContext,
-                        appContext.getString(R.string.task_not_found),
+                        taskNotFound,
                         android.widget.Toast.LENGTH_SHORT,
                     ).show()
                 })

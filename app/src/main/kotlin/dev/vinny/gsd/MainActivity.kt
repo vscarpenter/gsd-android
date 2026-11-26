@@ -201,6 +201,7 @@ class MainActivity : ComponentActivity() {
                         false -> {
                             val scope = rememberCoroutineScope()
                             val context = androidx.compose.ui.platform.LocalContext.current
+                            val signInError = stringResource(R.string.sign_in_error)
                             dev.vinny.gsd.onboarding.OnboardingFlow(
                                 onFinished = { scope.launch { container.prefs.setHasOnboarded(true) } },
                                 // Sign-in from the last page also ends onboarding, so the user comes back to
@@ -211,7 +212,7 @@ class MainActivity : ComponentActivity() {
                                         if (!dev.vinny.gsd.settings.openSignIn(container, context, provider)) {
                                             android.widget.Toast.makeText(
                                                 context,
-                                                context.getString(R.string.sign_in_error),
+                                                signInError,
                                                 android.widget.Toast.LENGTH_LONG,
                                             ).show()
                                         }

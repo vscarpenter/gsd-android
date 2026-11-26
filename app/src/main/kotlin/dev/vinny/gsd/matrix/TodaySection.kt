@@ -13,6 +13,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -29,10 +30,8 @@ import dev.vinny.gsd.model.TodayView
 import dev.vinny.gsd.theme.GsdShapes
 import dev.vinny.gsd.theme.GsdType
 import dev.vinny.gsd.theme.LocalGsdColors
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
-import java.util.Locale
 
 /**
  * "Today": up to three picks above the matrix (D-13, spec-top-three.md §4). It suggests and offers and
@@ -107,11 +106,12 @@ fun TodaySection(
 @Composable
 private fun carryOverTitle(offer: CarryOverOffer, today: LocalDate): String = when (val label = offer.label(today)) {
     CarryOverLabel.Yesterday -> stringResource(R.string.today_from_yesterday)
-    is CarryOverLabel.Weekday -> stringResource(R.string.today_from_weekday, weekdayName(label.day))
+    is CarryOverLabel.Weekday -> stringResource(
+        R.string.today_from_weekday,
+        label.day.getDisplayName(TextStyle.FULL, LocalLocale.current.platformLocale),
+    )
     CarryOverLabel.AWeekAgo -> stringResource(R.string.today_from_week_ago)
 }
-
-private fun weekdayName(day: DayOfWeek): String = day.getDisplayName(TextStyle.FULL, Locale.getDefault())
 
 /** With no picks this is the whole section: one dashed line that opens the suggestions. */
 @Composable

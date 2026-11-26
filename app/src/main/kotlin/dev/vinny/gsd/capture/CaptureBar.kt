@@ -28,7 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -117,7 +117,7 @@ fun CaptureBarContent(
         }
         state.error?.let { error ->
             Text(
-                LocalContext.current.resources.validationMessage(error),
+                LocalResources.current.validationMessage(error),
                 style = GsdType.metadata,
                 color = gsd.alert,
                 modifier = Modifier.padding(horizontal = 16.dp).announced(),

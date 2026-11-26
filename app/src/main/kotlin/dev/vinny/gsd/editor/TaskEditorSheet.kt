@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -61,6 +62,7 @@ import dev.vinny.gsd.R
 import dev.vinny.gsd.model.Quadrant
 import dev.vinny.gsd.model.ReminderSettings
 import dev.vinny.gsd.model.Task
+import dev.vinny.gsd.model.TaskValidationError
 import dev.vinny.gsd.model.TaskValidator
 import dev.vinny.gsd.notifications.rememberReminderPermissionAsk
 import dev.vinny.gsd.store.NotificationSettingsStore
@@ -96,7 +98,9 @@ fun TaskEditorSheet(
     val gsd = LocalGsdColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var error by remember { mutableStateOf<String?>(null) }
+    val resources = LocalResources.current
+    val taskNotFound by rememberUpdatedState(stringResource(R.string.task_not_found))
+    var error by remember { mutableStateOf<TaskValidationError?>(null) }
     var askDiscard by remember { mutableStateOf(false) }
     val dirty by rememberUpdatedState(viewModel.hasUnsavedChanges())
     // A drag or tap that would hide the sheet asks instead while there are edits to lose
@@ -140,9 +144,9 @@ fun TaskEditorSheet(
             onSave = {
                 viewModel.save(
                     onDone = onDismiss,
-                    onError = { error = context.resources.validationMessage(it) },
+                    onError = { error = it },
                     onMissing = {
-                        Toast.makeText(context, context.getString(R.string.task_not_found), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, taskNotFound, Toast.LENGTH_SHORT).show()
                         onDismiss()
                     },
                 )
@@ -150,7 +154,7 @@ fun TaskEditorSheet(
             allTasks = allTasks,
             isNew = viewModel.isNew,
             onCancel = ::requestClose,
-            error = error,
+            error = error?.let { resources.validationMessage(it) },
         )
     }
     if (askDiscard) {

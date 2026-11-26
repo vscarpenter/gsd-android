@@ -20,6 +20,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -97,11 +99,15 @@ fun TrashContent(
         // The title row became the shared bar; its buttons ride in the bar's actions (finding 21)
         ScreenTopBar(stringResource(R.string.trash_title), onUp = onUp) {
             if (trashed.isNotEmpty()) {
-                IconButton(onClick = { if (selectionMode) exitSelection() else selectionMode = true }) {
+                IconToggleButton(
+                    checked = selectionMode,
+                    onCheckedChange = { checked -> if (checked) selectionMode = true else exitSelection() },
+                    colors = IconButtonDefaults.iconToggleButtonColors(checkedContainerColor = gsd.tideWash),
+                ) {
                     Icon(
                         Icons.Outlined.Checklist,
                         contentDescription = stringResource(R.string.cd_select_mode),
-                        tint = gsd.ink2,
+                        tint = if (selectionMode) gsd.tint else gsd.ink2,
                     )
                 }
             }

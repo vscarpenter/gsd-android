@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -51,7 +52,6 @@ import dev.vinny.gsd.model.SweepReminder
 import java.time.DayOfWeek
 import java.time.LocalTime
 import java.time.format.TextStyle
-import java.util.Locale
 import kotlinx.coroutines.launch
 
 /** Settings §8.17.5: reminders, default offset, sound, quiet hours, permission status. */
@@ -218,12 +218,13 @@ private fun SweepReminderRows(
         if (on && !permissionAsked && !notificationsAllowed) askPermission(Manifest.permission.POST_NOTIFICATIONS)
     }
     if (reminder.enabled) {
+        val locale = LocalLocale.current.platformLocale
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             DayOfWeek.entries.forEach { day ->
                 FilterChip(
                     selected = reminder.weekday == day.value,
                     onClick = { save(reminder.copy(weekday = day.value)) },
-                    label = { Text(day.getDisplayName(TextStyle.SHORT, Locale.getDefault()), style = GsdType.metadata) },
+                    label = { Text(day.getDisplayName(TextStyle.SHORT, locale), style = GsdType.metadata) },
                 )
             }
         }
