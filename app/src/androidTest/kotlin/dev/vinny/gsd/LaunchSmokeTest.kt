@@ -21,6 +21,8 @@ class LaunchSmokeTest {
             rule.waitForIdle()
         }
         rule.onAllNodesWithText("Matrix").onFirst().assertIsDisplayed()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Today").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Today").assertIsDisplayed()
         rule.onNodeWithText("Browse").assertIsDisplayed()
         rule.onNodeWithText("Dashboard").assertIsDisplayed()
         rule.onNodeWithText("Settings").assertIsDisplayed()

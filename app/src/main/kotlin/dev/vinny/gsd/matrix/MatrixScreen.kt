@@ -264,7 +264,9 @@ fun MatrixScreen(
                     }
                 } else {
                     MatrixList(
-                        sections = sections,
+                        // Compose anchors the first visible row when a keyed item is inserted above it.
+                        // Wait for both initial snapshots so the first layout includes Today.
+                        sections = sections.takeIf { todayView != null },
                         onToggleComplete = onToggle,
                         onOpen = editorViewModel::openExisting,
                         onDelete = { actions.delete(it.id) },
