@@ -4,6 +4,148 @@
   "releases": [
     {
       "platform": "web",
+      "version": "15.1.0",
+      "date": "2026-11-24",
+      "notable": true,
+      "headline": "More room for the Matrix, with Today a tap away.",
+      "new": [],
+      "improved": [
+        "On phones and short laptops, Today folds into one row with the date and a shortcut to Schedule. Open Today to see your picks.",
+        "Archive puts Restore and Delete next to each task and divides large archives into pages.",
+        "Sync history gives long errors room to wrap and shows how many tasks failed after a partial sync.",
+        "Review shows a single completion trend and calculates it faster on large task lists.",
+        "Settings puts controls near the top and offers Retry if the page fails to load."
+      ],
+      "fixed": [
+        "Review fits narrow screens while your tasks load.",
+        "Schedule opens from Today even when your current search has no results.",
+        "Sync skips older queued changes that would delete a task you restored or bring back a task you deleted.",
+        "Sign-out asks again if new unsynced changes arrive while you review the warning.",
+        "Changes to separate settings can save at the same time and keep both choices."
+      ]
+    },
+    {
+      "platform": "web",
+      "version": "14.9.4",
+      "date": "2026-11-18",
+      "notable": false,
+      "headline": null,
+      "new": [],
+      "improved": [
+        "Settings explains when your browser cannot send task reminders."
+      ],
+      "fixed": [
+        "You can disconnect an expired sync session after reviewing the warning about unsynced changes.",
+        "The sync dialog recovers when a session check is interrupted.",
+        "Task edits use the current sync state when you sign in or out in another tab.",
+        "The feedback invitation counts completion days in your local time zone, just like your streaks.",
+        "The quick-entry field stays below the top bar and comes into view when you focus it."
+      ]
+    },
+    {
+      "platform": "web",
+      "version": "14.9.2",
+      "date": "2026-11-15",
+      "notable": false,
+      "headline": null,
+      "new": [],
+      "improved": [],
+      "fixed": [
+        "This maintenance release includes the sync, reminder, backup, and quick-entry fixes described in the 14.9.0 notes below."
+      ]
+    },
+    {
+      "platform": "web",
+      "version": "14.9.0",
+      "date": "2026-11-14",
+      "notable": true,
+      "headline": "More reliable sync, reminders, and quick task entry.",
+      "new": [
+        "Recover failed sync operations in Settings. Retry sends the latest task; Dismiss keeps unsynced content in Trash and leaves the cloud copy alone.",
+        "Browsers that support background checks can now send local task reminders while GSD is closed, respecting quiet hours and snoozes."
+      ],
+      "improved": [
+        "GSD has a smaller initial download when you open the app.",
+        "App updates keep older open tabs working while new visits get the latest files."
+      ],
+      "fixed": [
+        "After Add, focus returns to the capture field so you can type the next task. If you moved elsewhere while saving, focus stays there.",
+        "Sync checks for competing changes before updating or deleting a cloud task, reducing the risk of one device overwriting another.",
+        "Rapid edits queued at the same time keep the latest task content when they sync.",
+        "Importing a backup keeps each task in one place: the matrix, archive, or Trash. Conflicting task IDs are handled without replacing unrelated work.",
+        "Replacing your tasks from a backup stops older queued sync changes from replaying over the replacement.",
+        "The command palette stays closed behind an open editor, protecting the draft you are working on.",
+        "Saving a task includes a subtask you have typed without pressing Enter. Closing the editor also checks that pending text before discarding it.",
+        "Copied tasks and new repeating instances start with fresh time tracking, including no running timer.",
+        "Cloud sync checks incoming tasks before saving them on this device.",
+        "Start and stop time tracking from task cards in the matrix.",
+        "Choosing a global search result clears filters that would hide the task, then reveals it.",
+        "Task reminders coordinate between open pages and background checks to avoid duplicate alerts.",
+        "Reset Everything can finish when background reminder services are unavailable."
+      ]
+    },
+    {
+      "platform": "web",
+      "version": "14.8.1",
+      "date": "2026-11-10",
+      "notable": false,
+      "headline": null,
+      "new": [],
+      "improved": [
+        "When an edit goes over a limit, the message now says which one, such as how many tags a task can have, instead of Failed to save task.",
+        "Snooze and Move to in a task's ⋯ menu are now easy to read when highlighted."
+      ],
+      "fixed": [
+        "Undo after deleting a task or a saved item now works when you're signed in to sync.",
+        "When another device uses Sign out of all devices, this device now asks you to sign in again. Before, sync kept failing without saying why.",
+        "Deletes you make before signing in again now reach your other devices once you do. Before, they could be lost.",
+        "JSON backups now include tasks made with Duplicate, including copies made before this update.",
+        "Duplicating a task with a long title now shortens the copy's title so it fits. Before, the copy didn't appear on the matrix.",
+        "The overdue count above the matrix and in its intro line now goes by your local day, as task cards do. Before, a task due today could count as overdue before the day was over.",
+        "Cards now count overdue days correctly across a daylight saving change.",
+        "Quick actions such as Add to today and Mark urgent no longer rewrite a task's title. Before, they could move a link from the title into the description.",
+        "Return to matrix now shows a saved task's due date on the right day in every time zone.",
+        "Picking a new date in Return to matrix keeps an all-day task all day. Before, it got a 12:00 time and a reminder.",
+        "Review's estimation accuracy now says over-estimating when tasks take less time than you planned, and under-estimating when they take more.",
+        "Upcoming deadlines in Review now count calendar days, so a task due tomorrow evening says Tomorrow, not In 2 days.",
+        "Trash now says 1 day left on a task's last day, instead of 1 days left.",
+        "If What's new can't load its notes, such as while you're offline, it tries again the next time you open it."
+      ]
+    },
+    {
+      "platform": "web",
+      "version": "14.8.0",
+      "date": "2026-11-08",
+      "notable": true,
+      "headline": "Pick your top three for today, and sweep the matrix once a week.",
+      "new": [
+        "Today sits above the matrix. Pick up to three tasks from any quadrant, and put them in the order you plan to do them.",
+        "Choose Add to today from a task's card menu, or Pick up to three for today to see suggestions. GSD suggests and never picks for you.",
+        "Nothing rolls over by itself. A pick from an earlier day comes back as an offer, such as From yesterday, so you can add it again.",
+        "The weekly sweep walks you through tasks that need a decision, one at a time. Each card says why it's there, such as Due date passed or No date yet.",
+        "Each card offers the actions that fit, such as Complete, New date, or Save for later, with the usual Undo. Skip changes nothing.",
+        "Start a sweep from the command palette, Review, or Settings. When one is due, a Weekly sweep link shows above the matrix.",
+        "Settings can remind you to sweep on the day and time you pick, while GSD is open."
+      ],
+      "improved": [
+        "The reminder choices now read None and At due time, matching the other GSD apps.",
+        "Turning a task's reminder off and back on keeps the time you chose.",
+        "Settings says the default reminder is for new tasks, so changing it doesn't move reminders you've already set.",
+        "Screen readers now say how to reach Undo by keyboard: press Alt+T, then Tab until you reach it.",
+        "After you choose Undo from the keyboard, focus goes back to where you were."
+      ],
+      "fixed": [
+        "Tasks created on the web now remind you at the same time on every device. Before, your other devices could remind you at the due time instead.",
+        "A task you delete while signed out of sync no longer stays in Trash here when your other devices still have it. After you sign in, it comes back from your account.",
+        "A task that sync brings back from Archive or Trash no longer repeats a reminder you already saw.",
+        "Updating a browser that last ran GSD before Saved existed no longer moves your Saved items back to the matrix on other devices.",
+        "Sync keeps an edit that's still waiting to upload, even when another device's clock runs fast.",
+        "The command palette now shows Sync now and View sync history when sync is on.",
+        "The storage total in Settings now counts tasks in Trash, so it matches what Reset everything deletes."
+      ]
+    },
+    {
+      "platform": "web",
       "version": "14.7.0",
       "date": "2026-11-05",
       "notable": true,
@@ -179,6 +321,53 @@
     },
     {
       "platform": "apple",
+      "version": "4.0.1",
+      "date": "2026-11-15",
+      "notable": false,
+      "headline": null,
+      "new": [],
+      "improved": [
+        "In columns, a narrow task card drops its ⋯ button so the title has more room. Long press the card for the same menu.",
+        "The Columns button dims when the window is too narrow for a second column."
+      ],
+      "fixed": [
+        "On a 13-inch iPad in landscape, each quadrant now shows two columns of tasks with the sidebar open. Before, the Columns button did nothing there."
+      ]
+    },
+    {
+      "platform": "apple",
+      "version": "4.0.0",
+      "date": "2026-11-10",
+      "notable": true,
+      "headline": "GSD on Apple Watch, your top three for today, and a weekly sweep.",
+      "new": [
+        "GSD has an Apple Watch app. Today and Do First open on your wrist, and a swipe completes a task.",
+        "Capture a task on the watch, then pick its quadrant.",
+        "Reminders on the watch have Complete and Snooze 1 hour buttons.",
+        "Widgets on the watch face show today's picks, Do First, or the next task due today. A Capture control opens a new task.",
+        "The watch gets your tasks straight from your iPhone, so it works with no account. When your iPhone is out of reach, the watch holds your changes until it can deliver them.",
+        "Today sits above the matrix. Pick up to three tasks from any quadrant, and put them in the order you plan to do them.",
+        "Choose Add to today from a task's menu, or Pick up to three for today to see suggestions. GSD suggests and never picks for you.",
+        "Nothing rolls over by itself. A pick from an earlier day comes back as an offer, so you can add it again.",
+        "Your picks show first in the Today's Focus widget and on Apple Watch. They sync to your other devices only when you're signed in.",
+        "The weekly sweep walks you through tasks that need a decision, one at a time. Each card says why it's there, such as Due date passed or No date yet.",
+        "Each card offers the actions that fit, such as Complete, New date, or Save for later. Skip changes nothing.",
+        "When a sweep is due, a Weekly sweep line shows above the matrix. You can start one from Settings anytime.",
+        "Settings can remind you to sweep each week on the day and time you pick."
+      ],
+      "improved": [
+        "Background refresh updates your reminders, so a change from another device doesn't wait until you open GSD.",
+        "Returning a Saved task to the matrix now offers All day."
+      ],
+      "fixed": [
+        "When another device moves a task's due date, this device reminds you at the new time.",
+        "Snoozing a task before its reminder time no longer drops the reminder.",
+        "A task you delete while signed out no longer disappears from your other devices after you sign in. If your account still has it, it comes back here.",
+        "The app icon badge no longer resets to zero when GSD opens."
+      ]
+    },
+    {
+      "platform": "apple",
       "version": "3.9.0",
       "date": "2026-11-06",
       "notable": true,
@@ -275,6 +464,25 @@
       ],
       "fixed": [
         "Archiving a task removes its synced copy, so it can't reappear on another device."
+      ]
+    },
+    {
+      "platform": "android",
+      "version": "0.12.0",
+      "date": "2026-11-25",
+      "notable": true,
+      "headline": "Pick today's top three and clear the backlog with a weekly sweep.",
+      "new": [
+        "Pin up to three tasks above the matrix to keep today's priorities in view.",
+        "Open Weekly sweep in Browse to review overdue and stale tasks one at a time. Set an optional weekly reminder in Settings."
+      ],
+      "improved": [
+        "Set how early to get a reminder for each task, or use your default.",
+        "Trash shows when selection mode is active and announces it to screen readers."
+      ],
+      "fixed": [
+        "Undoing a move to Trash cancels its pending synced delete. Replacing tasks from a backup clears pending changes for the tasks it removes.",
+        "Sync checks a task's version before applying an edit or delete so it can preserve newer changes from another device."
       ]
     },
     {

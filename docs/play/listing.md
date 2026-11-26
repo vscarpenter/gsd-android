@@ -12,26 +12,31 @@ Play flags "first" as a store-ranking keyword and warned that "privacy-first" wo
 promotion eligibility, so the live listing says "privacy-focused". Plain text only; Play
 renders markdown literally.
 
-## Full description (≤4000 chars; revised 2026-11-03, paste into the Console to replace the 2026-07-19 text)
+## Full description (≤4000 chars)
 Get the right things done. GSD sorts your tasks along two honest axes, urgent and important,
 into four quadrants: Do First, Schedule, Delegate, Eliminate. It answers one question well:
 what do I work on next?
 
-Private by design. Everything lives on your device. No account required, no ads, no
-analytics, no tracking. Optional sync connects your phone, tablet, and the web app when you
-choose to sign in, and only then.
+Start offline with no account, ads, or tracking. Your tasks stay on your device by default.
+Optional sync keeps them up to date across Android, iPhone, iPad, Mac, and the web.
 
-Frictionless capture. Type "!! ship the deck #work" and the task lands in Do First, tagged,
-in one gesture. Share a link from any app straight onto your board.
+Type "!! ship the deck #work" to add a task to Do First with the work tag. Share a link from
+another app to save it to your matrix.
 
-Depth under a calm surface. Recurring tasks, subtasks, dependencies with cycle detection,
-time tracking, snooze, smart views, and an honest analytics dashboard. No streaks, no badges,
-no guilt. Saved keeps reading and reference out of the matrix. Tasks that come due soon can
-escalate, and one tap marks them urgent. Reminders arrive on time when you allow exact alarms,
-and quiet hours are respected.
+Pick up to three priorities to keep at the top of your matrix. Use Weekly sweep to review
+overdue or stale tasks one at a time. Move reading and reference to Saved to keep them handy.
 
-At home on Android. A Today's Focus widget, launcher shortcuts, notification actions,
-predictive back, and true tablet layouts with drag-and-drop between quadrants.
+Break work into subtasks, set recurring due dates, track time, and see what's getting done
+in the Dashboard. Choose when to be reminded before each task is due, set quiet hours, and
+complete or snooze tasks from their notifications. Precise reminders use Android's optional
+exact alarm access.
+
+Add the Today's Focus widget to your home screen, capture a task from a launcher shortcut,
+or drag tasks between quadrants on a tablet.
+
+## 0.12.0 release notes (en-US)
+
+Pick up to three tasks to keep at the top of your matrix. Use Weekly sweep in Browse to review overdue and stale tasks, with an optional weekly reminder. Set how early each task reminds you. Trash now shows when selection mode is active and announces it to screen readers. Sync checks for newer edits on other devices, and undoing a move to Trash cancels its pending synced delete.
 
 ## Screenshot shot-list
 Phone (min 2, target 6): 1) Matrix with a few tasks per quadrant (light), 2) capture bar mid-type
