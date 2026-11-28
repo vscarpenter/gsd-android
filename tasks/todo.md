@@ -6,9 +6,12 @@
   2026-11-25 candidate below, unchanged (SHA-256 `d77b211a`). The tip adds only this file, and the JVM gates reran
   green on it: `:core:model` 275, `:core:sync` 267, `:app` 111. The Console walk is in the local
   `docs/play/submission-checklist.md`.
+- **Pushed:** the owner had `release/0.12.0` fast-forwarded straight onto `main` (`5d1973b..c15c3ab`, no PR; the
+  admin bypass on "Require PRs on main" logged it). The web side needed no push: PR #811 had already put the identical
+  Android 0.12.0 entry on gsd-taskmanager `main`. Its local branch `release/android-0.12.0` and worktree are deleted.
 - **Next:** confirm 15 (0.12.0) publishes on the Alpha track (recent closed-test updates took 34 to 39 minutes).
-  Then push `release/0.12.0` here and `release/android-0.12.0` in gsd-taskmanager, and open their PRs, once the
-  owner says push.
+  The web `whats-new.json` has since gained the web 15.2.0 entry, so recopy it before the next Android release.
+  This build's copy matches the web file as it stood before 15.2.0 (md5 `61eb35e6`).
 - **Still open:** production access, the Play pre-launch report, and signed-in sync and TalkBack on a physical device.
 - **Blockers:** none.
 
