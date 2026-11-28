@@ -1,5 +1,17 @@
 # GSD Android — progress
 
+## Resuming From Here (2026-11-28): 0.12.0 sent to Alpha for review
+
+- **Done:** 15 (0.12.0) submitted to Closed testing, Alpha, at 14:53 CST, status Changes in review. The upload is the
+  2026-11-25 candidate below, unchanged (SHA-256 `d77b211a`). The tip adds only this file, and the JVM gates reran
+  green on it: `:core:model` 275, `:core:sync` 267, `:app` 111. The Console walk is in the local
+  `docs/play/submission-checklist.md`.
+- **Next:** confirm 15 (0.12.0) publishes on the Alpha track (recent closed-test updates took 34 to 39 minutes).
+  Then push `release/0.12.0` here and `release/android-0.12.0` in gsd-taskmanager, and open their PRs, once the
+  owner says push.
+- **Still open:** production access, the Play pre-launch report, and signed-in sync and TalkBack on a physical device.
+- **Blockers:** none.
+
 ## Resuming From Here (2026-11-25): 0.12.0 Play candidate
 
 The signed `dev.vinny.gsd` candidate is 0.12.0 (build 15), target SDK 36 and minimum SDK 31.
