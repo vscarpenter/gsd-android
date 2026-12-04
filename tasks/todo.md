@@ -1,5 +1,31 @@
 # GSD Android — progress
 
+## Resuming From Here (2026-12-03): 0.12.0 build 16 sent to Alpha for review
+
+- **Done:** 16 (0.12.0) submitted to Closed testing, Alpha, at 10:48 CST, status Changes in review. Built from `main`
+  at `6ddbb33` (PR #114). The app source matches build 15 (`d586396`). Only AGP 9.5.2, WorkManager 2.12.0,
+  Browser 1.10.0, and the Gradle 9.9.2 wrapper changed.
+- **Gates on `6ddbb33`:** JVM `:core:model` 275, `:core:sync` 267, `:app` 111, forced with `--rerun`, 0 failures.
+  Release lint has 0 errors and 41 warnings. Connected on a fresh Android 16 AVD: `:core:store` 93, `:app` 341,
+  0 failures. That closes PR #114's open item, since the emulator suite hadn't run on this dependency set.
+- **Artifact:** `build/play-release/0.12.0-build16/gsd-0.12.0-versionCode16.aab` (7,476,916 bytes, SHA-256
+  `7050db6d164c1a290bcaeb2a75fe51884408b6c7b824fae75332e8385952e857`). Bundletool validated it. The upload
+  certificate matches (`7d88b21d`), native libraries have 16 KB load segments, and the release dex holds
+  `https://api.vinny.io` with no `10.0.2.2`.
+- **Smoke on the signed APK:** onboarding Skip, capture `!! Smoke test build16 #release` to Do First with its tag,
+  Mark complete, and Dashboard at 100% with rings. About reads "Version 0.12.0 (build 16)". Logcat and the crash
+  buffer hold no fatal exception.
+- **Console:** read as 16 (0.12.0), API 31+, target SDK 36, 4 screen layouts, 4 ABIs, and 15 moved to Not included.
+  The notes say the build updates the libraries and changes nothing in how the app looks or works. One warning, the
+  native-symbols advisory. Device coverage is 5,726 phones and 4,123 tablets, 0 lost, 0 gained.
+- **Emulators:** `gsd-e2e` and `gsd-shot` are gone, and only their `.ini` files remain in `~/.android/avd`. This run
+  created `gsd-release` (Pixel 7, Android 36 Google APIs, arm64), so use it for the next connected run.
+- **Next:** confirm it publishes and record the time here. `whats-new.json` still predates the web 15.2.0 entry, so
+  recopy it before the next release that changes app code.
+- **Still open:** production access (owner account), the Play pre-launch report, and signed-in sync and TalkBack on a
+  physical device.
+- **Blockers:** none.
+
 ## Resuming From Here (2026-11-28): 0.12.0 sent to Alpha for review
 
 - **Done:** 15 (0.12.0) submitted to Closed testing, Alpha, at 14:53 CST, status Changes in review. The upload is the
