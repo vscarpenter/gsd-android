@@ -15,7 +15,11 @@ val keystoreProperties = Properties().apply {
 
 android {
     namespace = "dev.vinny.gsd"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
     defaultConfig {
         applicationId = "dev.vinny.gsd"
         minSdk = 31
