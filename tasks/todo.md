@@ -1,5 +1,51 @@
 # GSD Android — progress
 
+## Resuming From Here (2026-12-08): 0.12.0 build 17 built and verified, upload waiting on Chrome
+
+- **Done:** 17 (0.12.0) is built, signed, verified, and smoke-tested. It isn't in the Console yet. Local branch
+  `release/0.12.0-build17` sits on `main` at `a2e086a` with the version bump (`419379c`), one test fix (`146e93b`),
+  and this record. No main source differs from build 16 (`6ddbb33`). Six dependency PRs landed in between: AGP 9.5.3
+  (#109), Navigation Compose 2.10.2 (#112), kotlinx-serialization-json 1.13.0 (#113), Compose BOM 2026.12.00 (#116),
+  Kotlin 2.5.0 (#117), and KSP 2.3.15 (#118).
+- **Blocker:** the upload needs a Chrome whose Claude extension is connected to the Claude Code session. Chrome ran
+  on this Mac from 20:34 CST, but its extension attached to the Claude desktop app's native host and never
+  registered with the session. Try `/chrome`, then follow the build 17 block in the local
+  `docs/play/submission-checklist.md`.
+- **Gates on `146e93b`:** JVM `:core:model` 275, `:core:sync` 267, `:app` 111, forced with `--rerun`, 0 failures.
+  Release lint has 0 errors and 40 warnings. Connected on `gsd-release` (Android 16): `:core:store` 93, `:app` 341,
+  0 failures.
+- **The connected gate failed twice before that,** at
+  `SyncCoordinatorOwnerChangeTest.keepMyTasksKeepsTheTaskAndUploadsItToTheNewAccount`, and only in the full suite.
+  On a warm process the emulator's `onAvailable` callback queues a second sync about 1.6 ms after sign-in. That run
+  starts as the first one ends, which is when the test switches accounts. It found no token inside the sign-out and
+  reported "Not signed in", so the coordinator cleared the token user-b had just saved. A 400-iteration loop failed
+  within 71 iterations in 11 of 11 runs, on this dependency set and on build 16's. The bumps didn't cause it.
+  `146e93b` builds the tests' coordinator with no connectivity service, and 2,000 loop iterations then passed.
+- **Artifact:** `build/play-release/0.12.0-build17/gsd-0.12.0-versionCode17.aab` (7,876,920 bytes, SHA-256
+  `c25a1e7fec8492914711c639b2670a1c56451eed43666da8926467d4e28a6674`). Bundletool validated it. The upload
+  certificate matches (`7d88b21d`), native libraries have 16 KB load segments, and the release dex holds
+  `https://api.vinny.io` with no `10.0.2.2`. The bundle is 400,004 bytes larger than build 16's. In the APK, the dex
+  accounts for 240,240 of the 247,044 added bytes.
+- **Smoke on the signed APKs, as an upgrade:** build 16 went on a clean emulator: onboarding Skip, then two captures.
+  Build 17 installed over it, kept both tasks, and skipped onboarding. On build 17: capture
+  `* Captured on build17 #smoke` to Schedule with its tag, Mark complete, and Dashboard at 33% with rings. About reads
+  "Version 0.12.0 (build 17)". Logcat and the crash buffer hold no fatal exception.
+- **Next:** upload the bundle to Alpha with build 16's notes, since only the libraries changed. Submit for review and
+  record both times here. Then push this branch and open its PR when the owner says to.
+- **For the owner:** three things this run turned up. None of them is in this build.
+  - The stale-run sign-out from the 2026-11-06 block is what the test hit. A run that began under an old session can
+    end a newer one. In the app an OAuth round trip separates the two, so the window stays small. A fix belongs in
+    `SyncCoordinator`.
+  - The test fake's `confirmIdentity` throws `Unauthorized` when another account holds the session. `PocketBaseApi`
+    throws `IdentityMismatch` there, which doesn't end the session.
+  - CodeQL has failed on `main` since #117: "Kotlin version 2.5.0 is too recent. CodeQL currently supports versions
+    below 2.4.30". Android CI is green on `a2e086a`.
+- **Also noted:** the release build prints 26 Kotlin warnings under Compose BOM 2026.12.00. Of those, 19 are
+  deprecations, and 16 of the 19 are the `BasicTextField(value: String, ...)` overload. `whats-new.json` is unchanged
+  because the version name is. The recopy note from 2026-12-03 still stands.
+- **Still open:** production access (owner account), the Play pre-launch report, and signed-in sync and TalkBack on a
+  physical device.
+
 ## Resuming From Here (2026-12-03): 0.12.0 build 16 sent to Alpha for review
 
 - **Done:** 16 (0.12.0) submitted to Closed testing, Alpha, at 10:48 CST, status Changes in review. Built from `main`
