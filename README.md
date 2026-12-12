@@ -56,7 +56,7 @@ Requires JDK 17 or newer. Gradle provisions its own toolchain.
 
 ## Status
 
-The 0.12.0 release candidate (versionCode 15) adds today's top three, Weekly sweep, per-task reminder offsets, and safer sync writes. Its Google Play copy is in [`docs/play/listing.md`](docs/play/listing.md). The previous release, 0.11.0 (versionCode 14), was submitted to the closed Alpha track on 2026-11-06.
+Google has granted production access. The 1.0.0 release candidate (versionCode 18) is the build for Google Play's production track. It has the same features as 0.12.0: today's top three, Weekly sweep, per-task reminder offsets, and safer sync writes. Its Google Play copy is in [`docs/play/listing.md`](docs/play/listing.md). The last closed-test release, 0.12.0 (versionCode 16), reached the Alpha track on 2026-12-03.
 
 Feature-complete through the spec's eight-phase roadmap, tagged `v0.1.0-phase1` through `v0.7.0-phase7`. The August 2026 cross-platform parity catch-up — backup envelope 2.1.0, a 30-day trash, the shared 40-case capture-parser corpus, and anonymous opt-in feedback — landed 2026-08-29, with fixtures kept byte-identical to the sibling web and iOS repos. A second parity round landed 2026-09-06 on `feat/parity-2026-09`: per-quadrant completion rings and day-based deadline badges on the Dashboard, a Browse-wide task search with a shared list ordering, first-frame skeletons on the Matrix, Dashboard, and smart-view lists, off-list reminder offsets rendered instead of snapped, bounded smart-view import/export, and the sibling security hardening — fail-closed remote listings, a malformed-version push guard, three-verdict remote-absence reconciliation, and route-first account deletion with surfaced outcomes.
 
