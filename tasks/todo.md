@@ -46,7 +46,8 @@
   deep link (section A, open since 2026-08-29). In the Console, pick the production countries, compare Data
   safety with `docs/play/data-safety.md`, and read the pre-launch report. Then promote Alpha to Production.
   Merge the web PR before this repo's PR, as for 0.11.0.
-- **Not pushed:** both `release/android-1.0.0` branches stay local until the owner says push.
+- **Pushed 2026-12-12:** both `release/android-1.0.0` branches are on GitHub with open PRs, gsd-taskmanager #823
+  and this repo's #119. Neither is merged.
 - **Assumptions:** versionCode 18, because 17 names a local build. The branch name matches in both repos, per the
   workspace rule for paired changes. Managed publishing is off, so an approved production release goes live at once.
 - **Not verified:** nothing ran on a physical device or against the live server. The Chrome session's Console user
