@@ -1,6 +1,7 @@
 package dev.vinny.gsd.sync
 
 import android.content.Context
+import android.content.ContextWrapper
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -88,6 +89,17 @@ private class AccountsRemote : SyncRemote {
     }
 }
 
+/**
+ * The app context with no connectivity service, so the coordinator registers no network callback. On a warm
+ * process the device's `onAvailable` asks for a second sync at startup. That run began as the first one ended,
+ * which is when these tests switch accounts. It read no token inside the sign-out and reported a dead session.
+ * The coordinator then cleared the token user-b had just saved (full suite, 2026-12-08).
+ */
+private class WithoutConnectivity(base: Context) : ContextWrapper(base) {
+    override fun getSystemService(name: String): Any? =
+        if (name == Context.CONNECTIVITY_SERVICE) null else super.getSystemService(name)
+}
+
 /** Review finding S3: switching accounts must keep what the user chose to keep, and pull everything new. */
 @RunWith(AndroidJUnit4::class)
 class SyncCoordinatorOwnerChangeTest {
@@ -136,9 +148,9 @@ class SyncCoordinatorOwnerChangeTest {
         createdAt = Instant.parse("2026-09-01T00:00:00Z"), updatedAt = Instant.parse("2026-09-01T00:00:00Z"),
     )
 
-    /** A coordinator as the app builds it, holding whatever token the "process" starts with. */
+    /** A coordinator as the app builds it, minus the network callback, holding whatever token the "process" starts with. */
     private fun coordinator(startingToken: String?): SyncCoordinator {
-        val context = ApplicationProvider.getApplicationContext<Context>()
+        val context = WithoutConnectivity(ApplicationProvider.getApplicationContext())
         tokens = CachedTokenStore(OwnerTokenStore(startingToken))
         val auth = AuthManager(PocketBaseApi("http://127.0.0.1:9", { tokens.cachedToken() }), tokens, clock)
         val engine = SyncEngine(remote, local, clock, throttleMs = 0, ownerId = { auth.currentUserId() })
@@ -168,7 +180,16 @@ class SyncCoordinatorOwnerChangeTest {
      */
     private suspend fun awaitRun(coordinator: SyncCoordinator, what: String, condition: suspend () -> Boolean) {
         withTimeoutOrNull(RUN_HANG_GUARD_MS) { coordinator.finishedRuns.first { condition() } }
-            ?: fail("no finished run reached: $what")
+            ?: fail("no finished run reached: $what. ${endState(coordinator)}")
+    }
+
+    /** What a timed-out wait reports. A hang logs nothing, and the database is gone once the test ends. */
+    private suspend fun endState(coordinator: SyncCoordinator): String {
+        val runs = db.syncHistoryDao().observeRecent().first().sortedBy { it.id }
+            .joinToString { "${it.triggeredBy} ${it.status} (${it.errorMessage})" }
+        return "signedIn=${coordinator.signedIn.value}, sessionExpired=${coordinator.sessionExpired.value}, " +
+            "token=${if (tokens.cachedToken() == null) "none" else "set"}, " +
+            "pending=${db.syncQueueDao().pending().size}, runs: $runs"
     }
 
     /** Signed in as user-a with one full sync behind it. */

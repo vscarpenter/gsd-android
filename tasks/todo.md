@@ -1,5 +1,108 @@
 # GSD Android — progress
 
+## Resuming From Here (2026-12-12): production access granted, 1.0.0 published to Alpha
+
+- **Granted:** Google granted production access. The owner reported the email on 2026-12-12, and the Console
+  dashboard confirms it. Production is still Inactive. The Console lists two open tasks: select countries and
+  regions, and create a release. Build 17 never reached the Console.
+- **Done:** 18 (1.0.0) is built, signed, verified, and smoke-tested as an upgrade. The owner approved both notes
+  on 2026-12-12, and the release went to Alpha for review at 16:37 CST. It published 14 minutes later.
+  Local branch `release/android-1.0.0` sits on `main` at `fe3c0a4` with the build 17 test fix (`29f0bc9`, picked
+  from `146e93b`), the notes copy (`6714e5e`), the bump (`a5c9514`), the build 17 record below, and this record.
+- **Same app as 0.12.0:** since build 15 (`d586396`), main source differs only in the version, the `compileSdk`
+  syntax, and the dependency set. That set is build 17's six updates plus the Gradle 9.9.3 wrapper (#110).
+- **Notes:** the web authority came first. gsd-taskmanager `release/android-1.0.0` (`26f88bde`, in the worktree
+  `GSD/wt/web-android-1.0.0`, cut from `origin/main` at `122ec1be`) adds the Android 1.0.0 entry. Its gates are
+  green: 5,331 tests, typecheck, lint, and build. The copy here matches it byte for byte (md5 `a490dc7d`). It
+  also brings the web 15.2.0 entry, so `docs/whats-new-sync-15.2.0` and its worktree are no longer needed.
+- **The 1.0.0 entry is quiet:** `notable` is false, with one line under New, dated 2026-12-12. Nothing changed
+  for testers, so the post-update cue stays off.
+- **Gates on `a5c9514`:** JVM `:core:model` 275, `:core:sync` 267, `:app` 111, forced with `--rerun`, 0 failures.
+  Release lint has 0 errors and 40 warnings. Connected on `gsd-release` (Android 16): `:core:store` 93, `:app` 341,
+  0 failures.
+- **Artifact:** `build/play-release/1.0.0/gsd-1.0.0-versionCode18.aab` (7,877,145 bytes, SHA-256
+  `175a4243bd9f5a7bfdee4d34a921dcdac5a40a4dccc65ac9b6e63e7f26744819`). Bundletool validated it. The upload
+  certificate matches (`7d88b21d`), native libraries have 16 KB load segments, and the release dex holds
+  `https://api.vinny.io` with no `10.0.2.2`. The APK carries the notes file with the md5 above. The R8 mapping
+  matches build 17's byte for byte, and the bundle is 225 bytes larger.
+- **Smoke on the signed APKs, as an upgrade:** build 16 went on a clean emulator: onboarding Skip, then two
+  captures. 1.0.0 installed over it, kept both tasks, skipped onboarding, and showed no post-update cue. On 1.0.0:
+  capture `! Captured on 1.0.0 #release` to Delegate with its tag, Mark complete, and Dashboard at 33%. About
+  reads "Version 1.0.0 (build 18)". What's new lists 1.0.0 (December 12, 2026) above 0.12.0. Logcat and the crash
+  buffer hold no fatal exception.
+- **Console, driven through Chrome:** Alpha held 16 (0.12.0). The bundle went into the hidden `.aab` input, and
+  the Console read it as 18 (1.0.0), API 31+, target SDK 36, with 16 under Not included. The release name stayed
+  at the suggested `18 (1.0.0)`. `form_input` replaced the notes template with the text in `docs/play/listing.md`.
+  One warning, the native-symbols advisory. Device coverage is 5,795 phones and 4,166 tablets, with 0 lost and
+  0 gained. Save staged one change. Submit 1 change for review and Send changes for review followed at 16:37 CST.
+  Status after submit: Changes in review, with Remove changes available.
+- **Published 2026-12-12 at 4:51 PM CST:** the Alpha track lists 18 (1.0.0) as "Available to selected testers",
+  with one version code and 178 countries/regions. The Console showed "Dec 12 2:51 PM" because it runs on
+  Pacific time.
+- **Production track, read only:** it is Inactive and has no countries selected. The Chrome login opened it, and
+  both Create new release and Add countries / regions are enabled there.
+- **Superseded:** build 17 and its branch `release/0.12.0-build17`. Its test fix and its record are on this branch.
+- **Next, in order:** smoke the Play install on the Pixel: sign-in, sync, a firing reminder, the widget, and a
+  deep link (section A, open since 2026-08-29). In the Console, pick the production countries, compare Data
+  safety with `docs/play/data-safety.md`, and read the pre-launch report. Then promote Alpha to Production.
+  Merge the web PR before this repo's PR, as for 0.11.0.
+- **Pushed 2026-12-12:** both `release/android-1.0.0` branches are on GitHub with open PRs, gsd-taskmanager #823
+  and this repo's #119. Neither is merged.
+- **Known red check:** CodeQL's `Analyze (java-kotlin)` job fails on `main` and on #119. It began with the Kotlin
+  2.5.0 bump (#117, `a2e086a`), because CodeQL 2.27.6 supports Kotlin below 2.4.30. Main's rules require no
+  status checks, so the job doesn't block a merge. #119 doesn't touch the Kotlin version. Nobody has fixed it.
+- **Assumptions:** versionCode 18, because 17 names a local build. The branch name matches in both repos, per the
+  workspace rule for paired changes. Managed publishing is off, so an approved production release goes live at once.
+- **Not verified:** nothing ran on a physical device or against the live server. The Chrome session's Console user
+  isn't the account owner. Its Production buttons are enabled, but nobody has sent a production release from it.
+- **Blockers:** none.
+
+## Resuming From Here (2026-12-08): 0.12.0 build 17 built and verified, upload waiting on Chrome
+
+- **Done:** 17 (0.12.0) is built, signed, verified, and smoke-tested. It isn't in the Console yet. Local branch
+  `release/0.12.0-build17` sits on `main` at `a2e086a` with the version bump (`419379c`), one test fix (`146e93b`),
+  and this record. No main source differs from build 16 (`6ddbb33`). Six dependency PRs landed in between: AGP 9.5.3
+  (#109), Navigation Compose 2.10.2 (#112), kotlinx-serialization-json 1.13.0 (#113), Compose BOM 2026.12.00 (#116),
+  Kotlin 2.5.0 (#117), and KSP 2.3.15 (#118).
+- **Blocker:** the upload needs a Chrome whose Claude extension is connected to the Claude Code session. Chrome ran
+  on this Mac from 20:34 CST, but its extension attached to the Claude desktop app's native host and never
+  registered with the session. Try `/chrome`, then follow the build 17 block in the local
+  `docs/play/submission-checklist.md`.
+- **Gates on `146e93b`:** JVM `:core:model` 275, `:core:sync` 267, `:app` 111, forced with `--rerun`, 0 failures.
+  Release lint has 0 errors and 40 warnings. Connected on `gsd-release` (Android 16): `:core:store` 93, `:app` 341,
+  0 failures.
+- **The connected gate failed twice before that,** at
+  `SyncCoordinatorOwnerChangeTest.keepMyTasksKeepsTheTaskAndUploadsItToTheNewAccount`, and only in the full suite.
+  On a warm process the emulator's `onAvailable` callback queues a second sync about 1.6 ms after sign-in. That run
+  starts as the first one ends, which is when the test switches accounts. It found no token inside the sign-out and
+  reported "Not signed in", so the coordinator cleared the token user-b had just saved. A 400-iteration loop failed
+  within 71 iterations in 11 of 11 runs, on this dependency set and on build 16's. The bumps didn't cause it.
+  `146e93b` builds the tests' coordinator with no connectivity service, and 2,000 loop iterations then passed.
+- **Artifact:** `build/play-release/0.12.0-build17/gsd-0.12.0-versionCode17.aab` (7,876,920 bytes, SHA-256
+  `c25a1e7fec8492914711c639b2670a1c56451eed43666da8926467d4e28a6674`). Bundletool validated it. The upload
+  certificate matches (`7d88b21d`), native libraries have 16 KB load segments, and the release dex holds
+  `https://api.vinny.io` with no `10.0.2.2`. The bundle is 400,004 bytes larger than build 16's. In the APK, the dex
+  accounts for 240,240 of the 247,044 added bytes.
+- **Smoke on the signed APKs, as an upgrade:** build 16 went on a clean emulator: onboarding Skip, then two captures.
+  Build 17 installed over it, kept both tasks, and skipped onboarding. On build 17: capture
+  `* Captured on build17 #smoke` to Schedule with its tag, Mark complete, and Dashboard at 33% with rings. About reads
+  "Version 0.12.0 (build 17)". Logcat and the crash buffer hold no fatal exception.
+- **Next:** upload the bundle to Alpha with build 16's notes, since only the libraries changed. Submit for review and
+  record both times here. Then push this branch and open its PR when the owner says to.
+- **For the owner:** three things this run turned up. None of them is in this build.
+  - The stale-run sign-out from the 2026-11-06 block is what the test hit. A run that began under an old session can
+    end a newer one. In the app an OAuth round trip separates the two, so the window stays small. A fix belongs in
+    `SyncCoordinator`.
+  - The test fake's `confirmIdentity` throws `Unauthorized` when another account holds the session. `PocketBaseApi`
+    throws `IdentityMismatch` there, which doesn't end the session.
+  - CodeQL has failed on `main` since #117: "Kotlin version 2.5.0 is too recent. CodeQL currently supports versions
+    below 2.4.30". Android CI is green on `a2e086a`.
+- **Also noted:** the release build prints 26 Kotlin warnings under Compose BOM 2026.12.00. Of those, 19 are
+  deprecations, and 16 of the 19 are the `BasicTextField(value: String, ...)` overload. `whats-new.json` is unchanged
+  because the version name is. The recopy note from 2026-12-03 still stands.
+- **Still open:** production access (owner account), the Play pre-launch report, and signed-in sync and TalkBack on a
+  physical device.
+
 ## Resuming From Here (2026-12-03): 0.12.0 build 16 sent to Alpha for review
 
 - **Done:** 16 (0.12.0) submitted to Closed testing, Alpha, at 10:48 CST, status Changes in review. Built from `main`
