@@ -1,11 +1,12 @@
 # GSD Android — progress
 
-## Resuming From Here (2026-12-12): production access granted, 1.0.0 built and verified
+## Resuming From Here (2026-12-12): production access granted, 1.0.0 sent to Alpha for review
 
 - **Granted:** Google granted production access. The owner reported the email on 2026-12-12, and the Console
   dashboard confirms it. Production is still Inactive. The Console lists two open tasks: select countries and
-  regions, and create a release. Alpha holds 16 (0.12.0). Build 17 never reached the Console.
-- **Done:** 18 (1.0.0) is built, signed, verified, and smoke-tested as an upgrade. It isn't in the Console yet.
+  regions, and create a release. Build 17 never reached the Console.
+- **Done:** 18 (1.0.0) is built, signed, verified, and smoke-tested as an upgrade. The owner approved both notes
+  on 2026-12-12, and the release went to Alpha for review at 16:37 CST.
   Local branch `release/android-1.0.0` sits on `main` at `fe3c0a4` with the build 17 test fix (`29f0bc9`, picked
   from `146e93b`), the notes copy (`6714e5e`), the bump (`a5c9514`), the build 17 record below, and this record.
 - **Same app as 0.12.0:** since build 15 (`d586396`), main source differs only in the version, the `compileSdk`
@@ -29,12 +30,17 @@
   capture `! Captured on 1.0.0 #release` to Delegate with its tag, Mark complete, and Dashboard at 33%. About
   reads "Version 1.0.0 (build 18)". What's new lists 1.0.0 (December 12, 2026) above 0.12.0. Logcat and the crash
   buffer hold no fatal exception.
+- **Console, driven through Chrome:** Alpha held 16 (0.12.0). The bundle went into the hidden `.aab` input, and
+  the Console read it as 18 (1.0.0), API 31+, target SDK 36, with 16 under Not included. The release name stayed
+  at the suggested `18 (1.0.0)`. `form_input` replaced the notes template with the text in `docs/play/listing.md`.
+  One warning, the native-symbols advisory. Device coverage is 5,795 phones and 4,166 tablets, with 0 lost and
+  0 gained. Save staged one change. Submit 1 change for review and Send changes for review followed at 16:37 CST.
+  Status after submit: Changes in review, with Remove changes available.
 - **Superseded:** build 17 and its branch `release/0.12.0-build17`. Its test fix and its record are on this branch.
-- **Next, in order:** the owner approves or edits the 1.0.0 notes, since a copy change costs one rebuild. Upload 18
-  to Alpha with the notes in `docs/play/listing.md`. Smoke the Play install on the Pixel: sign-in, sync, a firing
-  reminder, the widget, and a deep link (section A, open since 2026-08-29). In the Console, pick the production
-  countries, compare Data safety with `docs/play/data-safety.md`, and read the pre-launch report. Then promote
-  Alpha to Production. Merge the web PR before this repo's PR, as for 0.11.0.
+- **Next, in order:** smoke the Play install on the Pixel: sign-in, sync, a firing reminder, the widget, and a
+  deep link (section A, open since 2026-08-29). In the Console, pick the production countries, compare Data
+  safety with `docs/play/data-safety.md`, and read the pre-launch report. Then promote Alpha to Production.
+  Merge the web PR before this repo's PR, as for 0.11.0.
 - **Not pushed:** both `release/android-1.0.0` branches stay local until the owner says push.
 - **Assumptions:** versionCode 18, because 17 names a local build. The branch name matches in both repos, per the
   workspace rule for paired changes. Managed publishing is off, so an approved production release goes live at once.
