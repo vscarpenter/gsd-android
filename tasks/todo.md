@@ -1,12 +1,12 @@
 # GSD Android — progress
 
-## Resuming From Here (2026-12-12): production access granted, 1.0.0 sent to Alpha for review
+## Resuming From Here (2026-12-12): production access granted, 1.0.0 published to Alpha
 
 - **Granted:** Google granted production access. The owner reported the email on 2026-12-12, and the Console
   dashboard confirms it. Production is still Inactive. The Console lists two open tasks: select countries and
   regions, and create a release. Build 17 never reached the Console.
 - **Done:** 18 (1.0.0) is built, signed, verified, and smoke-tested as an upgrade. The owner approved both notes
-  on 2026-12-12, and the release went to Alpha for review at 16:37 CST.
+  on 2026-12-12, and the release went to Alpha for review at 16:37 CST. It published 14 minutes later.
   Local branch `release/android-1.0.0` sits on `main` at `fe3c0a4` with the build 17 test fix (`29f0bc9`, picked
   from `146e93b`), the notes copy (`6714e5e`), the bump (`a5c9514`), the build 17 record below, and this record.
 - **Same app as 0.12.0:** since build 15 (`d586396`), main source differs only in the version, the `compileSdk`
@@ -36,6 +36,11 @@
   One warning, the native-symbols advisory. Device coverage is 5,795 phones and 4,166 tablets, with 0 lost and
   0 gained. Save staged one change. Submit 1 change for review and Send changes for review followed at 16:37 CST.
   Status after submit: Changes in review, with Remove changes available.
+- **Published 2026-12-12 at 4:51 PM CST:** the Alpha track lists 18 (1.0.0) as "Available to selected testers",
+  with one version code and 178 countries/regions. The Console showed "Dec 12 2:51 PM" because it runs on
+  Pacific time.
+- **Production track, read only:** it is Inactive and has no countries selected. The Chrome login opened it, and
+  both Create new release and Add countries / regions are enabled there.
 - **Superseded:** build 17 and its branch `release/0.12.0-build17`. Its test fix and its record are on this branch.
 - **Next, in order:** smoke the Play install on the Pixel: sign-in, sync, a firing reminder, the widget, and a
   deep link (section A, open since 2026-08-29). In the Console, pick the production countries, compare Data
@@ -45,7 +50,7 @@
 - **Assumptions:** versionCode 18, because 17 names a local build. The branch name matches in both repos, per the
   workspace rule for paired changes. Managed publishing is off, so an approved production release goes live at once.
 - **Not verified:** nothing ran on a physical device or against the live server. The Chrome session's Console user
-  isn't the account owner, and nobody has checked whether it may release to Production.
+  isn't the account owner. Its Production buttons are enabled, but nobody has sent a production release from it.
 - **Blockers:** none.
 
 ## Resuming From Here (2026-12-08): 0.12.0 build 17 built and verified, upload waiting on Chrome
