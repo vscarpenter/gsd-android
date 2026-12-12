@@ -48,6 +48,9 @@
   Merge the web PR before this repo's PR, as for 0.11.0.
 - **Pushed 2026-12-12:** both `release/android-1.0.0` branches are on GitHub with open PRs, gsd-taskmanager #823
   and this repo's #119. Neither is merged.
+- **Known red check:** CodeQL's `Analyze (java-kotlin)` job fails on `main` and on #119. It began with the Kotlin
+  2.5.0 bump (#117, `a2e086a`), because CodeQL 2.27.6 supports Kotlin below 2.4.30. Main's rules require no
+  status checks, so the job doesn't block a merge. #119 doesn't touch the Kotlin version. Nobody has fixed it.
 - **Assumptions:** versionCode 18, because 17 names a local build. The branch name matches in both repos, per the
   workspace rule for paired changes. Managed publishing is off, so an approved production release goes live at once.
 - **Not verified:** nothing ran on a physical device or against the live server. The Chrome session's Console user
