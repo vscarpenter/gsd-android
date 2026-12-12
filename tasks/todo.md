@@ -1,5 +1,47 @@
 # GSD Android — progress
 
+## Resuming From Here (2026-12-12): production access granted, 1.0.0 built and verified
+
+- **Granted:** Google granted production access. The owner reported the email on 2026-12-12, and the Console
+  dashboard confirms it. Production is still Inactive. The Console lists two open tasks: select countries and
+  regions, and create a release. Alpha holds 16 (0.12.0). Build 17 never reached the Console.
+- **Done:** 18 (1.0.0) is built, signed, verified, and smoke-tested as an upgrade. It isn't in the Console yet.
+  Local branch `release/android-1.0.0` sits on `main` at `fe3c0a4` with the build 17 test fix (`29f0bc9`, picked
+  from `146e93b`), the notes copy (`6714e5e`), the bump (`a5c9514`), the build 17 record below, and this record.
+- **Same app as 0.12.0:** since build 15 (`d586396`), main source differs only in the version, the `compileSdk`
+  syntax, and the dependency set. That set is build 17's six updates plus the Gradle 9.9.3 wrapper (#110).
+- **Notes:** the web authority came first. gsd-taskmanager `release/android-1.0.0` (`26f88bde`, in the worktree
+  `GSD/wt/web-android-1.0.0`, cut from `origin/main` at `122ec1be`) adds the Android 1.0.0 entry. Its gates are
+  green: 5,331 tests, typecheck, lint, and build. The copy here matches it byte for byte (md5 `a490dc7d`). It
+  also brings the web 15.2.0 entry, so `docs/whats-new-sync-15.2.0` and its worktree are no longer needed.
+- **The 1.0.0 entry is quiet:** `notable` is false, with one line under New, dated 2026-12-12. Nothing changed
+  for testers, so the post-update cue stays off.
+- **Gates on `a5c9514`:** JVM `:core:model` 275, `:core:sync` 267, `:app` 111, forced with `--rerun`, 0 failures.
+  Release lint has 0 errors and 40 warnings. Connected on `gsd-release` (Android 16): `:core:store` 93, `:app` 341,
+  0 failures.
+- **Artifact:** `build/play-release/1.0.0/gsd-1.0.0-versionCode18.aab` (7,877,145 bytes, SHA-256
+  `175a4243bd9f5a7bfdee4d34a921dcdac5a40a4dccc65ac9b6e63e7f26744819`). Bundletool validated it. The upload
+  certificate matches (`7d88b21d`), native libraries have 16 KB load segments, and the release dex holds
+  `https://api.vinny.io` with no `10.0.2.2`. The APK carries the notes file with the md5 above. The R8 mapping
+  matches build 17's byte for byte, and the bundle is 225 bytes larger.
+- **Smoke on the signed APKs, as an upgrade:** build 16 went on a clean emulator: onboarding Skip, then two
+  captures. 1.0.0 installed over it, kept both tasks, skipped onboarding, and showed no post-update cue. On 1.0.0:
+  capture `! Captured on 1.0.0 #release` to Delegate with its tag, Mark complete, and Dashboard at 33%. About
+  reads "Version 1.0.0 (build 18)". What's new lists 1.0.0 (December 12, 2026) above 0.12.0. Logcat and the crash
+  buffer hold no fatal exception.
+- **Superseded:** build 17 and its branch `release/0.12.0-build17`. Its test fix and its record are on this branch.
+- **Next, in order:** the owner approves or edits the 1.0.0 notes, since a copy change costs one rebuild. Upload 18
+  to Alpha with the notes in `docs/play/listing.md`. Smoke the Play install on the Pixel: sign-in, sync, a firing
+  reminder, the widget, and a deep link (section A, open since 2026-08-29). In the Console, pick the production
+  countries, compare Data safety with `docs/play/data-safety.md`, and read the pre-launch report. Then promote
+  Alpha to Production. Merge the web PR before this repo's PR, as for 0.11.0.
+- **Not pushed:** both `release/android-1.0.0` branches stay local until the owner says push.
+- **Assumptions:** versionCode 18, because 17 names a local build. The branch name matches in both repos, per the
+  workspace rule for paired changes. Managed publishing is off, so an approved production release goes live at once.
+- **Not verified:** nothing ran on a physical device or against the live server. The Chrome session's Console user
+  isn't the account owner, and nobody has checked whether it may release to Production.
+- **Blockers:** none.
+
 ## Resuming From Here (2026-12-08): 0.12.0 build 17 built and verified, upload waiting on Chrome
 
 - **Done:** 17 (0.12.0) is built, signed, verified, and smoke-tested. It isn't in the Console yet. Local branch
