@@ -2,8 +2,8 @@
 
 The Play Console form matched these answers as of 2026-12-12. That day's first update added User IDs,
 Device or other IDs, and Analytics as a purpose for feedback. It went live with the 1.0.0 production
-release. A second update the same night added Name, at the owner's request. It sits in Publishing
-overview and reaches Google with the next submission for review. Review these answers against the
+release. A second update the same night added Name, at the owner's request. It went to Google for
+review at 22:51 CST, and the store page shows it once Google approves. Review these answers against the
 Console again whenever the app starts sending something new. The public
 [privacy policy](https://gsdtaskmanager.com/privacy/) covers Android sync, optional link-title
 fetching, feedback, backups, and account deletion.

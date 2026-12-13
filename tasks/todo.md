@@ -24,15 +24,21 @@
   deprecated window calls. The R8 mapping traces all three places to `androidx.activity.EdgeToEdgeApi28`,
   `Api29`, and `Api35`. That is the library code behind `enableEdgeToEdge()`, which both activities call.
 - **Name:** the owner chose to declare it. The Data safety form now lists Name as optional, for app
-  functionality and account management, like Email address. The change was saved at about 22:21 CST and
-  sits in Publishing overview. It has not been sent for review. The privacy policy still lists only the
-  user ID and email as stored, and the iOS privacy label does not list a name.
-- **Next:** the owner approves the seven launch posts for the GSDTaskManager account. Nothing goes to Buffer
-  before that. Then thank the testers, and add the official Google Play badge image to the landing page.
-- **Post-launch work so far:** the landing page change is a local commit in `gsdtaskmanager.com` on
-  `feat/android-google-play`. The Android chip and card open the Play listing, and the FAQ says yes. It is not
-  pushed or deployed, so the live site still says "in testing". The workspace `CLAUDE.md` row now says 1.0.0
-  is live.
+  functionality and account management, like Email address. The change was saved at about 22:21 CST and sent
+  for review at 22:51 CST, with the owner's go-ahead. Publishing overview read "Changes in review" at 22:54
+  CST. The privacy policy sentence that matches it waits on the landing page deploy. The iOS privacy label
+  does not list a name.
+- **Next, in order:** (1) The owner runs `./deploy.sh` in `gsdtaskmanager.com` from `feat/android-google-play`,
+  in their own terminal. (2) The owner signs in to Buffer in Chrome. Then schedule the seven approved posts
+  from `docs/play/launch-posts.md`. (3) Confirm the Data safety change publishes and record the time here.
+  (4) Add the official Google Play badge image to the landing page, once the owner approves the download.
+  The owner is thanking the testers.
+- **Post-launch work so far:** landing page PR #18 is open in `gsdtaskmanager.com`. The Android chip and card
+  open the Play listing, the FAQ says yes, and the privacy policy says the server may keep a name. The owner
+  approved the deploy, but the AWS CLI could not connect from this session, so the live site still says "in
+  testing". The owner approved the seven launch posts and their schedule on 2026-12-12. None is in Buffer:
+  Chrome was signed out of Buffer, and this session had no Buffer connector. The workspace `CLAUDE.md` row
+  now says 1.0.0 is live.
 - **Not verified here:** this session ran nothing on a physical device and could not read the pre-launch
   report. Both results are the owner's. Nobody has installed the production listing on a device yet.
 - **Known red check:** CodeQL's java-kotlin job still fails on `main`. The first 2026-12-12 block has the cause.
