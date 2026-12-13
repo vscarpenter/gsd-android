@@ -1,5 +1,38 @@
 # GSD Android — progress
 
+## Resuming From Here (2026-12-12, evening): 1.0.0 merged, pre-flight read, Data safety staged
+
+- **Merged:** #119 landed on `main` as `866f09d`, and gsd-taskmanager #823 landed as `2a713d2`. Build 18 (1.0.0)
+  is on the Alpha track. The block below holds the build and submission record.
+- **Pre-flight, read only, through Chrome:** the first pass changed nothing in the Console. Its findings follow.
+- **Data safety was behind `docs/play/data-safety.md`.** The form was last edited on 2026-07-19. It declared two
+  data types, both optional and not shared: Email address (App functionality, Account management) and Other
+  user-generated content (App functionality). The doc also lists User IDs and Device or other IDs for sync, and
+  Analytics as the purpose for feedback. The code agrees with the doc: sync writes a random `device_id` per
+  install (`WireTask`), and each synced task belongs to the account's user record.
+- **Data safety now matches the doc, staged and not sent.** The owner approved the update on 2026-12-12, and the
+  Chrome session saved it around 19:04 CST. The form gained User IDs (Optional; App functionality, Account
+  management) and Device or other IDs (Optional; App functionality). Other user-generated content gained
+  Analytics as a second purpose. Both new types are collected, not shared, and not processed ephemerally.
+  Publishing overview lists one unsent item: App content, Data safety. Nobody pressed Submit.
+- **Matches the doc:** data is encrypted in transit, accounts use OAuth, and both deletion links point to the
+  privacy page. The form says no data is shared.
+- **Open question for the owner:** whether to declare Name. The doc says a sign-in provider may supply one. The
+  form leaves Name unticked.
+- **Other declarations:** all 10 are filed, dated 2026-07-19, with nothing under Need attention. No ads, no
+  advertising ID, target age 18 and over, rated Everyone, and no special access. Policy status shows no issues.
+- **Pre-launch report:** not readable from the Chrome login. Its pages show the empty state, and
+  `docs/play/production-access-round-3.md` records that only the owner account sees it.
+- **Production track:** Inactive, with no countries selected. Alpha serves 178. Managed publishing is off.
+- **Trader status:** no banner appeared on the pages opened today.
+- **Next, in order:** the owner smokes the Play install on the Pixel (section A). The owner reads the pre-launch
+  report for build 18 from the owner login. Pick the production countries. Then promote Alpha to Production.
+  The staged Data safety change goes to review in that same submission.
+- **Known red check:** CodeQL's java-kotlin job still fails on `main`. The block below has the cause.
+- **Assumption:** the Data safety update should reach review with the production release, not after it. That
+  is a recommendation, not a Play requirement anyone has confirmed.
+- **Blockers:** none for the smoke.
+
 ## Resuming From Here (2026-12-12): production access granted, 1.0.0 published to Alpha
 
 - **Granted:** Google granted production access. The owner reported the email on 2026-12-12, and the Console
@@ -46,8 +79,8 @@
   deep link (section A, open since 2026-08-29). In the Console, pick the production countries, compare Data
   safety with `docs/play/data-safety.md`, and read the pre-launch report. Then promote Alpha to Production.
   Merge the web PR before this repo's PR, as for 0.11.0.
-- **Pushed 2026-12-12:** both `release/android-1.0.0` branches are on GitHub with open PRs, gsd-taskmanager #823
-  and this repo's #119. Neither is merged.
+- **Pushed 2026-12-12:** both `release/android-1.0.0` branches went to GitHub as gsd-taskmanager #823 and this
+  repo's #119. Both merged the same evening.
 - **Known red check:** CodeQL's `Analyze (java-kotlin)` job fails on `main` and on #119. It began with the Kotlin
   2.5.0 bump (#117, `a2e086a`), because CodeQL 2.27.6 supports Kotlin below 2.4.30. Main's rules require no
   status checks, so the job doesn't block a merge. #119 doesn't touch the Kotlin version. Nobody has fixed it.
