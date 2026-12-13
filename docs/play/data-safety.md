@@ -1,8 +1,11 @@
 # Play Data Safety form — answers (spec §14)
 
-Review these answers against the current Play Console declaration before submission. The
-original July form predated feedback. The public [privacy policy](https://gsdtaskmanager.com/privacy/)
-covers Android sync, optional link-title fetching, feedback, backups, and account deletion.
+The Play Console form matched these answers as of 2026-12-12. That day's update added User IDs,
+Device or other IDs, and Analytics as a purpose for feedback. It sits in Publishing overview and
+reaches Google with the next submission for review. The form does not declare Name. Review these
+answers against the Console again whenever the app starts sending something new. The public
+[privacy policy](https://gsdtaskmanager.com/privacy/) covers Android sync, optional link-title
+fetching, feedback, backups, and account deletion.
 
 Tasks stay on the device by default. Sync and feedback use the GSD backend over HTTPS.
 With **Fetch titles for shared links** enabled, sharing a link into GSD can also make a direct
