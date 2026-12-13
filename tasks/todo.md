@@ -1,9 +1,13 @@
 # GSD Android — progress
 
-## Resuming From Here (2026-12-12, night): 1.0.0 sent to Google for production review
+## Resuming From Here (2026-12-12, night): 1.0.0 is live on Google Play
 
+- **Live:** Google published the release at 19:33 CST, eight minutes after the send. The Production track lists
+  18 (1.0.0) as "Available on Google Play" in 178 countries and regions. The Console showed "Dec 12 5:33 PM",
+  which is Pacific time. The public store page for `dev.vinny.gsd` loads without a sign-in, and its Data
+  safety summary shows the updated declaration.
 - **Sent:** the owner approved the promotion in chat. The Chrome session sent four changes for review at about
-  19:25 CST. The Production track now reads "Release 18 (1.0.0) in review" with 178 countries and regions.
+  19:25 CST. The Production track then read "Release 18 (1.0.0) in review".
 - **Owner's gates, as the owner reported them:** the Play install passed the Pixel check (sign-in, sync, a
   firing reminder, the widget, and a deep link). The pre-launch report for build 18 read clean from the owner
   login. The owner also checked the Console after the Data safety update and asked for no change.
@@ -14,19 +18,19 @@
   advisory. The Console offered no rollout percentage, and Publishing overview listed Start full rollout.
 - **Side effect:** the Console tags both country changes "Affects other tracks". Open testing shares
   Production's country list. That track is Inactive and holds no release.
-- **Goes live on approval:** managed publishing is off. The send dialog said reviews typically finish within
-  seven days and may take longer. Remove changes stays on Publishing overview while the review runs.
+- **Managed publishing is off:** approval published the release at once, with no second step. The send dialog
+  had said reviews typically finish within seven days.
 - **Two Console recommendations, no action:** the release dashboard flags edge-to-edge display and three
   deprecated window calls. The R8 mapping traces all three places to `androidx.activity.EdgeToEdgeApi28`,
   `Api29`, and `Api35`. That is the library code behind `enableEdgeToEdge()`, which both activities call.
 - **Name:** the Data safety form still leaves Name unticked.
-- **Next:** wait for Google's decision. Once 1.0.0 is live, add the Play badge and FAQ entry to the landing
-  page, thank the testers, and draft the launch posts for the GSDTaskManager account. The owner approves every
-  post before scheduling. Then update the status lines in this repo's `CLAUDE.md` and record the outcome here.
+- **Next:** add the Play badge and FAQ entry to the landing page, thank the testers, and draft the launch posts
+  for the GSDTaskManager account. The owner approves every post before scheduling. The workspace `CLAUDE.md`
+  row for this repo still says the submission is in progress.
 - **Not verified here:** this session ran nothing on a physical device and could not read the pre-launch
-  report. Both results are the owner's.
+  report. Both results are the owner's. Nobody has installed the production listing on a device yet.
 - **Known red check:** CodeQL's java-kotlin job still fails on `main`. The first 2026-12-12 block has the cause.
-- **Blockers:** none. The release waits on Google.
+- **Blockers:** none.
 
 ## Resuming From Here (2026-12-12, evening): 1.0.0 merged, pre-flight read, Data safety staged
 
