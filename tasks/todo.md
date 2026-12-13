@@ -1,5 +1,33 @@
 # GSD Android — progress
 
+## Resuming From Here (2026-12-12, night): 1.0.0 sent to Google for production review
+
+- **Sent:** the owner approved the promotion in chat. The Chrome session sent four changes for review at about
+  19:25 CST. The Production track now reads "Release 18 (1.0.0) in review" with 178 countries and regions.
+- **Owner's gates, as the owner reported them:** the Play install passed the Pixel check (sign-in, sync, a
+  firing reminder, the widget, and a deep link). The pre-launch report for build 18 read clean from the owner
+  login. The owner also checked the Console after the Data safety update and asked for no change.
+- **The four changes:** Production 18 (1.0.0), Start full rollout. Countries and regions, add 177. Countries
+  and regions, add rest of world. App content, Data safety.
+- **Promotion walk:** Alpha track, Promote release, Production. The draft opened with bundle 18 (1.0.0), the
+  release name `18 (1.0.0)`, and the Alpha notes. The review step showed one warning, the native debug symbols
+  advisory. The Console offered no rollout percentage, and Publishing overview listed Start full rollout.
+- **Side effect:** the Console tags both country changes "Affects other tracks". Open testing shares
+  Production's country list. That track is Inactive and holds no release.
+- **Goes live on approval:** managed publishing is off. The send dialog said reviews typically finish within
+  seven days and may take longer. Remove changes stays on Publishing overview while the review runs.
+- **Two Console recommendations, no action:** the release dashboard flags edge-to-edge display and three
+  deprecated window calls. The R8 mapping traces all three places to `androidx.activity.EdgeToEdgeApi28`,
+  `Api29`, and `Api35`. That is the library code behind `enableEdgeToEdge()`, which both activities call.
+- **Name:** the Data safety form still leaves Name unticked.
+- **Next:** wait for Google's decision. Once 1.0.0 is live, add the Play badge and FAQ entry to the landing
+  page, thank the testers, and draft the launch posts for the GSDTaskManager account. The owner approves every
+  post before scheduling. Then update the status lines in this repo's `CLAUDE.md` and record the outcome here.
+- **Not verified here:** this session ran nothing on a physical device and could not read the pre-launch
+  report. Both results are the owner's.
+- **Known red check:** CodeQL's java-kotlin job still fails on `main`. The first 2026-12-12 block has the cause.
+- **Blockers:** none. The release waits on Google.
+
 ## Resuming From Here (2026-12-12, evening): 1.0.0 merged, pre-flight read, Data safety staged
 
 - **Merged:** #119 landed on `main` as `866f09d`, and gsd-taskmanager #823 landed as `2a713d2`. Build 18 (1.0.0)
