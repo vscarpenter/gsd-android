@@ -24,9 +24,12 @@
   deprecated window calls. The R8 mapping traces all three places to `androidx.activity.EdgeToEdgeApi28`,
   `Api29`, and `Api35`. That is the library code behind `enableEdgeToEdge()`, which both activities call.
 - **Name:** the Data safety form still leaves Name unticked.
-- **Next:** add the Play badge and FAQ entry to the landing page, thank the testers, and draft the launch posts
-  for the GSDTaskManager account. The owner approves every post before scheduling. The workspace `CLAUDE.md`
-  row for this repo still says the submission is in progress.
+- **Next:** the owner approves the seven launch posts for the GSDTaskManager account. Nothing goes to Buffer
+  before that. Then thank the testers, and add the official Google Play badge image to the landing page.
+- **Post-launch work so far:** the landing page change is a local commit in `gsdtaskmanager.com` on
+  `feat/android-google-play`. The Android chip and card open the Play listing, and the FAQ says yes. It is not
+  pushed or deployed, so the live site still says "in testing". The workspace `CLAUDE.md` row now says 1.0.0
+  is live.
 - **Not verified here:** this session ran nothing on a physical device and could not read the pre-launch
   report. Both results are the owner's. Nobody has installed the production listing on a device yet.
 - **Known red check:** CodeQL's java-kotlin job still fails on `main`. The first 2026-12-12 block has the cause.
