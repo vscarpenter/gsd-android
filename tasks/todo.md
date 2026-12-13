@@ -23,7 +23,10 @@
 - **Two Console recommendations, no action:** the release dashboard flags edge-to-edge display and three
   deprecated window calls. The R8 mapping traces all three places to `androidx.activity.EdgeToEdgeApi28`,
   `Api29`, and `Api35`. That is the library code behind `enableEdgeToEdge()`, which both activities call.
-- **Name:** the Data safety form still leaves Name unticked.
+- **Name:** the owner chose to declare it. The Data safety form now lists Name as optional, for app
+  functionality and account management, like Email address. The change was saved at about 22:21 CST and
+  sits in Publishing overview. It has not been sent for review. The privacy policy still lists only the
+  user ID and email as stored, and the iOS privacy label does not list a name.
 - **Next:** the owner approves the seven launch posts for the GSDTaskManager account. Nothing goes to Buffer
   before that. Then thank the testers, and add the official Google Play badge image to the landing page.
 - **Post-launch work so far:** the landing page change is a local commit in `gsdtaskmanager.com` on
