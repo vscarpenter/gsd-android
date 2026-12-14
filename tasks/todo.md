@@ -1,5 +1,29 @@
 # GSD Android — progress
 
+## Resuming From Here (2026-12-14, evening): launch posts scheduled, site and Data safety confirmed
+
+- **Launch posts:** all seven are scheduled in Buffer for @GSDTaskManager, with the copy from
+  `docs/play/launch-posts.md` unchanged. Day 0 slipped from 2026-12-13, so the slip rule applied: one post a
+  day at 9:00 AM Central, from Tuesday 2026-12-15 (launch) through Monday 2026-12-21 (tablet and share). The
+  owner approved that plan in chat on 2026-12-14. Buffer returned status `scheduled` for each post, due at
+  15:00 UTC.
+- **Buffer before scheduling:** the channel was unlocked, its queue was empty, and Buffer showed no post sent
+  from it in December. The free plan allows 10 scheduled posts, and the series uses seven.
+- **Landing page:** live, as the owner reported and a fetch confirmed. The home page links to the Play
+  listing, and the "in testing" wording is gone. PR #18 merged in `gsdtaskmanager.com` on 2026-12-13 at 06:43
+  UTC. The privacy page carries the sentence that the server may keep a name.
+- **Data safety:** the Name change is published. The public Data safety page listed Name as optional, for App
+  functionality and Account management, when read at about 17:27 CST on 2026-12-14. The publish time itself
+  was not read from the Console.
+- **Next:** (1) The owner pins the launch post on X after it goes out on 2026-12-15. Buffer cannot pin.
+  (2) Add the official Google Play badge image to the landing page, once the owner approves the download.
+  (3) Install the production listing on a device. (4) Decide whether the iOS privacy label should list a
+  name, as the Play form and the privacy policy now do. (5) Review Dependabot #123 (gradle-wrapper 9.9.4).
+- **Not verified here:** no post has gone out yet, so nothing is confirmed on X. This session did not open the
+  Play Console.
+- **Known red check:** CodeQL's java-kotlin job still fails on `main`. The first 2026-12-12 block has the cause.
+- **Blockers:** none.
+
 ## Resuming From Here (2026-12-12, night): 1.0.0 is live on Google Play
 
 - **Live:** Google published the release at 19:33 CST, eight minutes after the send. The Production track lists
