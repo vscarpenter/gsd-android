@@ -53,7 +53,8 @@ class ImportApplier(
         }
         val imported = when (mode) {
             ImportMode.REPLACE -> {
-                taskStore.replaceAll(tasks)
+                // The backup lists a skipped task, so Replace must not delete this device's copy of it
+                taskStore.replaceAll(tasks, skippedIds = overLimit.map { it.id }.toSet())
                 tasks.size
             }
             ImportMode.MERGE -> {

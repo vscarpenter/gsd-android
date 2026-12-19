@@ -285,6 +285,37 @@ class BackupRoundTripTest {
         assertEquals(listOf("fine"), taskStore.observeTasks().first().map { it.title })
     }
 
+    private suspend fun queuedFor(taskId: String): List<SyncQueueEntity> =
+        (db.syncQueueDao().pending() + db.syncQueueDao().failed()).filter { it.taskId == taskId }
+
+    /**
+     * A task the backup lists but this build skips is not left out of the backup. Replace used to delete this
+     * device's copy and queue a server delete, which removed the task from every device. The user's own backup
+     * can carry one: iOS counts title characters, Android counts UTF-16 units, and pull stores the task as is
+     * (`SyncedTaskOverLimitTest`). The rule itself is pinned in the JVM suite (`ReplacePlan`, `InterchangeTest`).
+     */
+    @Test
+    fun replaceMode_keepsAnExistingTaskTheBackupListsButSkips() = runTest {
+        val legalOnIos = draft("ios-title01", "x".repeat(79) + "👍") // 80 characters on iOS, 81 UTF-16 units here
+        db.taskDao().upsert(legalOnIos.toEntity()) // lands the way a pulled task does, with no validation
+        taskStore.setCompleted(legalOnIos.id, true) // a local write still waiting to sync
+        val leftOut = taskStore.add(draft("left-out001", "left out"))
+        val rowBefore = db.taskDao().byId(legalOnIos.id)
+        val queuedBefore = queuedFor(legalOnIos.id)
+        val envelope = BackupEnvelope(tasks = listOf(draft("fits-a00001", "fine"), legalOnIos))
+
+        val summary = applier.apply(BackupImport(envelope, "2.1.0", 0), ImportMode.REPLACE)
+
+        assertEquals(ImportSummary(imported = 1, skipped = 1), summary)
+        assertNotNull(rowBefore)
+        assertEquals(rowBefore, db.taskDao().byId(legalOnIos.id))
+        assertEquals(listOf(SyncOp.UPDATE), queuedBefore.map { it.operation })
+        assertEquals(queuedBefore, queuedFor(legalOnIos.id))
+        // a task the backup leaves out is still deleted, and its tombstone replaces its queued create
+        assertNull(taskStore.get(leftOut.id))
+        assertEquals(listOf(SyncOp.DELETE), queuedFor(leftOut.id).map { it.operation })
+    }
+
     /**
      * Spec name: `a backup with no offset imports with the default`. Merge keeps this device's settings, so it
      * resolves with this device's default. Replace adopts the backup's settings in the same transaction, so a

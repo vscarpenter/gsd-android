@@ -265,6 +265,39 @@ class InterchangeTest {
         assertEquals(newA.id, newB.parentTaskId)
     }
 
+    /**
+     * iOS counts title characters and Android counts UTF-16 units, so a task in the user's own backup can
+     * fail this build's validator. Replace took it for left out, deleted the row, and queued a server delete.
+     */
+    @Test
+    fun `a replace keeps an existing task the backup lists but validation skips`() {
+        val deleted = ReplacePlan.deletions(
+            existing = listOf("fits-0000000000000001", "over-limit-0000000001"),
+            imported = listOf("fits-0000000000000001"),
+            skipped = listOf("over-limit-0000000001"),
+        )
+
+        assertEquals(emptySet(), deleted)
+    }
+
+    @Test
+    fun `a backup whose tasks all fail validation deletes nothing`() {
+        val existing = listOf("over-limit-0000000001", "over-limit-0000000002")
+
+        assertEquals(emptySet(), ReplacePlan.deletions(existing, imported = emptyList(), skipped = existing))
+    }
+
+    @Test
+    fun `a task the backup leaves out is still deleted`() {
+        val deleted = ReplacePlan.deletions(
+            existing = listOf("fits-0000000000000001", "over-limit-0000000001", "left-out-000000000001"),
+            imported = listOf("fits-0000000000000001", "brand-new-00000000001"),
+            skipped = listOf("over-limit-0000000001", "skipped-and-not-here1"),
+        )
+
+        assertEquals(setOf("left-out-000000000001"), deleted)
+    }
+
     @Test
     fun `a smart view over a bound is skipped and counted`() {
         val longName = "n".repeat(81)

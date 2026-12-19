@@ -256,3 +256,16 @@ object MergePlan {
         }
     }
 }
+
+/**
+ * Replace-mode import (spec §8.16): the existing tasks a Replace deletes are the ones the backup
+ * leaves out. A task the backup lists but the import skipped is not left out, so it stays. Treating
+ * it as left out deleted it here and, through the sync tombstone, on every other device.
+ */
+object ReplacePlan {
+    fun deletions(
+        existing: Collection<String>,
+        imported: Collection<String>,
+        skipped: Collection<String>,
+    ): Set<String> = existing.toSet() - imported.toSet() - skipped.toSet()
+}
