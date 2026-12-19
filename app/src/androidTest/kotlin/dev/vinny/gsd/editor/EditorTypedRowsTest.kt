@@ -62,7 +62,11 @@ class EditorTypedRowsTest {
     fun addStillClearsTheSubtaskInput() {
         rule.setContent { GsdTheme { TaskEditorSheet(viewModel, reminders, onDismiss = {}) } }
 
-        rule.onNodeWithTag("subtask_input").performScrollTo().performTextInput("write the intro,")
+        rule.onNodeWithTag("subtask_input").performScrollTo().performTextInput("write the intro")
+        rule.waitForIdle()
+        assertEquals("write the intro", viewModel.typed.subtask)
+
+        rule.onNodeWithTag("subtask_input").performTextInput(",")
         rule.waitForIdle()
 
         assertEquals(listOf("write the intro"), viewModel.draft.value?.subtasks?.map { it.title })

@@ -105,9 +105,10 @@ class TaskEditorViewModel(private val store: TaskStore) : ViewModel() {
 
     /**
      * Whether the open draft differs from how the sheet opened it. Closing then asks first, since a
-     * swipe down used to throw the edits away (review finding 25).
+     * swipe down used to throw the edits away (review finding 25). Text typed into the tag or
+     * subtask input counts, as it does on iOS and the web: Save would have written it.
      */
-    fun hasUnsavedChanges(): Boolean = _draft.value.let { it != null && it != opened }
+    fun hasUnsavedChanges(): Boolean = _draft.value.let { it != null && (it != opened || typed.hasText) }
 
     fun dismiss() {
         typed.clear()

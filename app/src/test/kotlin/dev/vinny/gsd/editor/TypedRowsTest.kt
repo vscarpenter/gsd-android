@@ -100,6 +100,15 @@ class TypedRowsTest {
         assertEquals(pulled, TypedRows(tag = "work").addedTo(pulled))
     }
 
+    // Closing the sheet asks first when this is true, as iOS and the web do (spec §8.3).
+    @Test
+    fun `text typed into either input is something to lose`() {
+        assertEquals(true, TypedRows(subtask = "write the intro").hasText)
+        assertEquals(true, TypedRows(tag = "work").hasText)
+        assertEquals(false, TypedRows(subtask = "  ", tag = "\t").hasText)
+        assertEquals(false, TypedRows().hasText)
+    }
+
     @Test
     fun `a new tag still tidies the list it joins`() {
         val pulled = task.copy(tags = listOf("Work"))

@@ -23,6 +23,9 @@ class TypedRows(subtask: String = "", tag: String = "") {
     /** [task] with both inputs added. Each goes through its input's own Add, so the rules can't drift. */
     fun addedTo(task: Task): Task = task.withSubtask(subtask).withTag(tag)
 
+    /** Whether either input holds text that closing the sheet would lose. Blank text doesn't count. */
+    val hasText: Boolean get() = subtask.isNotBlank() || tag.isNotBlank()
+
     fun clear() {
         subtask = ""
         tag = ""

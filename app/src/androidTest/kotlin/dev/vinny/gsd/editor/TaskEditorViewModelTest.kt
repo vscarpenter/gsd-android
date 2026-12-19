@@ -52,6 +52,18 @@ class TaskEditorViewModelTest {
     }
 
     @Test
+    fun textTypedIntoAnInputIsAnUnsavedChange() {
+        viewModel.openNew(null)
+
+        viewModel.typed.tag = "work"
+        assertTrue(viewModel.hasUnsavedChanges())
+
+        viewModel.typed.clear()
+        viewModel.typed.subtask = "   "
+        assertFalse(viewModel.hasUnsavedChanges())
+    }
+
+    @Test
     fun anExistingTaskOpensWithNoUnsavedChanges() = runTest {
         val saved = store.add(Task(title = "existing", urgent = false, important = false, createdAt = t0, updatedAt = t0))
         viewModel.openExisting(saved.id)
