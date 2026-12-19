@@ -17,7 +17,16 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-data class BackupImport(val envelope: BackupEnvelope, val version: String, val skipped: Int)
+/**
+ * [skippedTaskIds] are the ids of `tasks` rows the backup lists but that didn't decode. A Replace must not read
+ * such a task as left out of the backup and delete it (spec §8.16).
+ */
+data class BackupImport(
+    val envelope: BackupEnvelope,
+    val version: String,
+    val skipped: Int,
+    val skippedTaskIds: Set<String> = emptySet(),
+)
 
 /**
  * The shared interchange format (P§2.1/§2.2, replacing spec §8.16): a
@@ -110,8 +119,14 @@ object Interchange {
         if (total > limitTasks) throw TooLarge("Import exceeds $limitTasks tasks") // before decode work
 
         var skipped = 0
-        fun decodeTasks(entries: JsonArray): List<Task> = entries.mapNotNull {
-            importedTask(it) ?: run { skipped++; null }
+        val skippedTaskIds = mutableSetOf<String>()
+        fun decodeTasks(entries: JsonArray): List<Task> = entries.mapNotNull { entry ->
+            importedTask(entry) ?: run {
+                skipped++
+                // The id is read on its own, so a row that doesn't decode still names its task
+                ((entry as? JsonObject)?.get("id") as? JsonPrimitive)?.takeIf { it.isString }?.let { skippedTaskIds += it.content }
+                null
+            }
         }
         fun timestamp(element: JsonElement, key: String): Instant =
             (element as? JsonObject)?.get(key)?.jsonPrimitive?.contentOrNull
@@ -142,6 +157,7 @@ object Interchange {
             ),
             version = version,
             skipped = skipped,
+            skippedTaskIds = skippedTaskIds,
         )
     }
 

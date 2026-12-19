@@ -316,6 +316,25 @@ class BackupRoundTripTest {
         assertEquals(listOf(SyncOp.DELETE), queuedFor(leftOut.id).map { it.operation })
     }
 
+    /** A row that doesn't decode names its task by id alone, and Replace keeps this device's copy (spec §8.16). */
+    @Test
+    fun replaceMode_keepsAnExistingTaskWhoseBackupRowDoesNotDecode() = runTest {
+        val kept = taskStore.add(draft("undecoded01", "kept"))
+        val rowBefore = db.taskDao().byId(kept.id)
+        val queuedBefore = queuedFor(kept.id)
+        val envelope = BackupEnvelope(tasks = listOf(draft("fits-a00001", "fine")))
+
+        val summary = applier.apply(
+            BackupImport(envelope, "2.2.0", skipped = 1, skippedTaskIds = setOf(kept.id)),
+            ImportMode.REPLACE,
+        )
+
+        assertEquals(ImportSummary(imported = 1, skipped = 1), summary)
+        assertNotNull(rowBefore)
+        assertEquals(rowBefore, db.taskDao().byId(kept.id))
+        assertEquals(queuedBefore, queuedFor(kept.id))
+    }
+
     /**
      * Spec name: `a backup with no offset imports with the default`. Merge keeps this device's settings, so it
      * resolves with this device's default. Replace adopts the backup's settings in the same transaction, so a

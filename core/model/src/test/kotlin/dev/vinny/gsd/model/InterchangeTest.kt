@@ -280,6 +280,32 @@ class InterchangeTest {
         assertEquals(emptySet(), deleted)
     }
 
+    // A row that doesn't decode still names its task, so Replace can keep this device's copy of it.
+    @Test
+    fun `parse reports the id of a task row that does not decode`() {
+        val raw = """{"version":"2.2.0","tasks":[
+            {"id":"undecodable-000000001","title":42},
+            {"title":"a row with no id"},
+            "not an object"
+        ]}"""
+
+        val parsed = Interchange.parse(raw)
+
+        assertEquals(setOf("undecodable-000000001"), parsed.skippedTaskIds)
+        assertEquals(3, parsed.skipped)
+        assertEquals(emptyList(), parsed.envelope.tasks)
+    }
+
+    // Archive and trash rows never reach Replace's delete of live tasks, so their ids aren't reported.
+    @Test
+    fun `parse reports no id for an archived or deleted row that does not decode`() {
+        val raw = """{"version":"2.2.0","tasks":[],
+            "archivedTasks":[{"id":"archived-000000000001","title":42}],
+            "deletedTasks":[{"id":"deleted-0000000000001","title":42}]}"""
+
+        assertEquals(emptySet(), Interchange.parse(raw).skippedTaskIds)
+    }
+
     @Test
     fun `a backup whose tasks all fail validation deletes nothing`() {
         val existing = listOf("over-limit-0000000001", "over-limit-0000000002")
