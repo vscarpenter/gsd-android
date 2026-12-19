@@ -3,6 +3,8 @@ package dev.vinny.gsd.sync
 import java.net.URLEncoder
 import java.time.Clock
 import java.time.Duration
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Token persistence port — the Android impl is Keystore-encrypted (spec §3). */
 interface TokenStore {
@@ -31,6 +33,9 @@ class AuthManager(
 
     private var pending: PendingAuth? = null
 
+    /** Held by every token write, so a compare and the write it guards are one step. */
+    private val writes = Mutex()
+
     /** The provider of the most recent successful token exchange (spec P§7 two-tier Apple note). */
     var lastProvider: String? = null
         private set
@@ -50,7 +55,7 @@ class AuthManager(
         val code = params["code"] ?: throw MissingCode()
         val result = api.authWithOAuth2(attempt.provider, code, attempt.codeVerifier, redirectUrl)
         if (Jwt.decodePayload(result.token) == null) throw InvalidToken()
-        tokens.save(result.token)
+        writes.withLock { tokens.save(result.token) }
         lastProvider = attempt.provider
         pending = null
         return result
@@ -70,6 +75,9 @@ class AuthManager(
      * sign-in. The answer belongs to the token it was sent with, so it's saved, or clears the store, only
      * while that token is still the stored one. Otherwise a late answer would sign the device back in, or
      * end the new account's session.
+     *
+     * A token write is an encrypt and a disk write, so the compare and the write hold [writes] together.
+     * Sign out holds it too, and can't land between them. The request itself runs outside the lock.
      */
     suspend fun ensureFreshToken() {
         val current = tokens.token() ?: return
@@ -78,15 +86,15 @@ class AuthManager(
         if (remaining > Duration.ofDays(7)) return
         try {
             val refreshed = api.authRefresh().token
-            if (tokens.token() == current) tokens.save(refreshed)
+            writes.withLock { if (tokens.token() == current) tokens.save(refreshed) }
         } catch (definitive: PocketBaseApi.Unauthorized) {
-            if (tokens.token() == current) tokens.clear()
+            writes.withLock { if (tokens.token() == current) tokens.clear() }
         } catch (_: Exception) {
             // transient (network/5xx): offline-first never signs the user out (spec §10.3)
         }
     }
 
-    suspend fun signOut() = tokens.clear()
+    suspend fun signOut() = writes.withLock { tokens.clear() }
 
     companion object {
         fun queryParams(uri: String): Map<String, String> {

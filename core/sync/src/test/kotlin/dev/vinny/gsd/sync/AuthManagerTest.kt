@@ -164,6 +164,26 @@ class AuthManagerTest {
         assertEquals(another, tokens.stored)
     }
 
+    // The answer is matched on the token, not the account: the same user signing in again is a new session.
+    @Test
+    fun `a refresh answer for an ended session does not replace the same account's new one`() = runBlocking {
+        tokens.stored = jwt("user-1", now.plusSeconds(86_400))
+        val refreshed = jwt("user-1", now.plusSeconds(14L * 86_400))
+        val signedInAgain = jwt("user-1", now.plusSeconds(20L * 86_400))
+        answerRefresh(MockResponse().setBody("""{"token":"$refreshed","record":{"id":"user-1"}}""")) { tokens.stored = signedInAgain }
+        auth.ensureFreshToken()
+        assertEquals(signedInAgain, tokens.stored)
+    }
+
+    @Test
+    fun `a rejected refresh for an ended session does not clear the same account's new one`() = runBlocking {
+        tokens.stored = jwt("user-1", now.plusSeconds(86_400))
+        val signedInAgain = jwt("user-1", now.plusSeconds(20L * 86_400))
+        answerRefresh(MockResponse().setResponseCode(401)) { tokens.stored = signedInAgain }
+        auth.ensureFreshToken()
+        assertEquals(signedInAgain, tokens.stored)
+    }
+
     @Test
     fun `a rejected refresh for an ended session does not clear a new one`() = runBlocking {
         tokens.stored = jwt("user-1", now.plusSeconds(86_400))
