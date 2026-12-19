@@ -95,8 +95,9 @@ class SyncEngine(
             reconcileDeletions(owner)
         } catch (failure: Exception) {
             error = failure.message ?: failure.javaClass.simpleName
-            // A token the server rejects is a dead session, however long before it expires (review S1)
-            notSignedIn = failure is NotSignedIn || failure is PocketBaseApi.Unauthorized
+            // A token the server rejects is a dead session, however long before it expires (review S1).
+            // That's a 401. A 403 ends the run and keeps the session (spec §10.3).
+            notSignedIn = failure is NotSignedIn || (failure as? PocketBaseApi.Unauthorized)?.endsSession == true
         }
         val failedCount = local.failedQueue().size
         val status = when {
@@ -402,7 +403,7 @@ class SyncEngine(
             } catch (ended: StaleSyncSession) {
                 throw ended // a session that ended charges no row; runSync reports the error
             } catch (refused: PocketBaseApi.Unauthorized) {
-                throw refused // a dead session ends the push and charges no row; runSync reports notSignedIn
+                throw refused // a 401 or a 403 ends the push and charges no row; runSync reports which it was
             } catch (failure: Exception) {
                 val newCount = item.retryCount + 1
                 val nowFailed = newCount >= 5

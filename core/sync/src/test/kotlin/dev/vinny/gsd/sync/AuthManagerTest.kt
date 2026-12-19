@@ -139,6 +139,17 @@ class AuthManagerTest {
         assertNull(tokens.stored)
     }
 
+    // A 403 more likely comes from something in front of the server. It says nothing about the token, so the
+    // user stays signed in, as after any transient failure (spec §10.3, web `isSessionRefusal`).
+    @Test
+    fun `a 403 from the refresh keeps the token`() = runBlocking {
+        val stale = jwt("user-1", now.plusSeconds(86_400))
+        tokens.stored = stale
+        server.enqueue(MockResponse().setResponseCode(403))
+        auth.ensureFreshToken()
+        assertEquals(stale, tokens.stored)
+    }
+
     @Test
     fun `current user id comes from the stored token`() = runBlocking {
         tokens.stored = jwt("user-42", now.plusSeconds(86_400))

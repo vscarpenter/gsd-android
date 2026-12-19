@@ -64,7 +64,8 @@ class AuthManager(
 
     /**
      * Refresh inside the 7-day skew (spec §10.3). Transient failures fall back
-     * to the still-valid stored token; only a definitive 401/403 clears it.
+     * to the still-valid stored token; only a 401 clears it. A 403 isn't the
+     * server refusing the token, so it counts as transient.
      */
     suspend fun ensureFreshToken() {
         val current = tokens.token() ?: return
@@ -73,8 +74,8 @@ class AuthManager(
         if (remaining > Duration.ofDays(7)) return
         try {
             tokens.save(api.authRefresh().token)
-        } catch (definitive: PocketBaseApi.Unauthorized) {
-            tokens.clear()
+        } catch (refused: PocketBaseApi.Unauthorized) {
+            if (refused.endsSession) tokens.clear()
         } catch (_: Exception) {
             // transient (network/5xx): offline-first never signs the user out (spec §10.3)
         }

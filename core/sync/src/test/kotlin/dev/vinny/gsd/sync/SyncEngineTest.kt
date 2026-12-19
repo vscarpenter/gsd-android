@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -105,6 +106,8 @@ internal class FakeRemote : SyncRemote {
     var nextRecordId = 1
     /** True models a dead session: the server answers the identity check as it would a guest. */
     var rejectIdentity = false
+    /** The status a rejected identity check carries. A 403 models something in front of the server. */
+    var identityRejection = 401
     /** True models a token the server confirms for another account, as `PocketBaseApi.confirmIdentity` reports it. */
     var otherAccount = false
     /** Thrown by every create, update, and delete, as a server that refuses a write models a 401 or 403. */
@@ -121,7 +124,7 @@ internal class FakeRemote : SyncRemote {
 
     override suspend fun confirmIdentity(ownerId: String) {
         calls += "confirmIdentity"
-        if (rejectIdentity) throw PocketBaseApi.Unauthorized(401)
+        if (rejectIdentity) throw PocketBaseApi.Unauthorized(identityRejection)
         if (otherAccount) throw IdentityMismatch()
         duringIdentityCheck()
     }
@@ -480,7 +483,7 @@ class SyncEngineTest {
         assertTrue("confirmIdentity" !in remote.calls)
     }
 
-    private fun refusedWriteEndsThePush(code: Int) = runTest {
+    private fun refusedWriteEndsThePush(code: Int, endsSession: Boolean) = runTest {
         val local = FakeLocal(); val remote = FakeRemote().apply { writeFailure = PocketBaseApi.Unauthorized(code) }
         val first = task("first"); val second = task("second")
         remote.records["r1"] = WireMapper.push(task("first", updatedAt = now.minusSeconds(500)), "other", "user-1", defaultReminder = 15)
@@ -489,16 +492,21 @@ class SyncEngineTest {
         local.queue += queueItem(1, first)
         local.queue += queueItem(2, second)
         val result = engine(remote, local).runSync(false)
-        assertTrue(result.notSignedIn)
+        assertEquals(endsSession, result.notSignedIn)
+        assertEquals("error", result.status)
         // The fake's gate throws before it logs a call, so the retry counts carry this test: neither row was charged.
         assertEquals(listOf(0, 0), local.queue.map { it.retryCount })
     }
 
     @Test
-    fun `a 401 from a write ends the push without charging the row`() = refusedWriteEndsThePush(401)
+    fun `a 401 from a write ends the push and the session without charging the row`() =
+        refusedWriteEndsThePush(401, endsSession = true)
 
+    // Only a 401 is the server refusing this token. A 403 more likely comes from something in front of the
+    // server, so the push still stops and charges nothing, and the user stays signed in (spec §10.3).
     @Test
-    fun `a 403 from a write ends the push without charging the row`() = refusedWriteEndsThePush(403)
+    fun `a 403 from a write ends the push without charging the row and keeps the session`() =
+        refusedWriteEndsThePush(403, endsSession = false)
 
     /**
      * Review follow-up S1: a token the server rejects is a dead session, even with more than 7 days
@@ -511,6 +519,19 @@ class SyncEngineTest {
         local.tasks["synced"] = task("synced")
         val result = engine(remote, local).runSync(false)
         assertTrue(result.notSignedIn)
+    }
+
+    // The run still stops: an identity check that got no answer confirms nothing. The session stays.
+    @Test
+    fun `an identity check answered 403 stops the run and keeps the session`() = runTest {
+        val local = FakeLocal(); val remote = FakeRemote()
+        remote.rejectIdentity = true
+        remote.identityRejection = 403
+        local.tasks["synced"] = task("synced")
+        val result = engine(remote, local).runSync(false)
+        assertFalse(result.notSignedIn)
+        assertEquals("error", result.status)
+        assertNotNull(local.tasks["synced"])
     }
 
     // Sync now revives failed rows and then syncs. A revived row that kept its spent retries sat behind the
