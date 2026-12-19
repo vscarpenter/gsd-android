@@ -5,8 +5,10 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.util.Base64
 import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Before
@@ -129,6 +131,46 @@ class AuthManagerTest {
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
         auth.ensureFreshToken() // must not throw, must not clear
         assertEquals(stale, tokens.stored)
+    }
+
+    /** Answers auth-refresh after [whileOut] runs, which stands in for what the user did while the request was out. */
+    private fun answerRefresh(response: MockResponse, whileOut: () -> Unit) {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                whileOut()
+                return response
+            }
+        }
+    }
+
+    // A refresh is a network round trip, and the session can change while it's out. The answer belongs to the
+    // token the request was sent with, so it applies only while that token is still the stored one.
+    @Test
+    fun `a refresh answer that lands after sign-out is not saved`() = runBlocking {
+        tokens.stored = jwt("user-1", now.plusSeconds(86_400))
+        val refreshed = jwt("user-1", now.plusSeconds(14L * 86_400))
+        answerRefresh(MockResponse().setBody("""{"token":"$refreshed","record":{"id":"user-1"}}""")) { tokens.stored = null }
+        auth.ensureFreshToken()
+        assertNull(tokens.stored)
+    }
+
+    @Test
+    fun `a refresh answer for an ended session does not replace a new one`() = runBlocking {
+        tokens.stored = jwt("user-1", now.plusSeconds(86_400))
+        val refreshed = jwt("user-1", now.plusSeconds(14L * 86_400))
+        val another = jwt("user-2", now.plusSeconds(14L * 86_400))
+        answerRefresh(MockResponse().setBody("""{"token":"$refreshed","record":{"id":"user-1"}}""")) { tokens.stored = another }
+        auth.ensureFreshToken()
+        assertEquals(another, tokens.stored)
+    }
+
+    @Test
+    fun `a rejected refresh for an ended session does not clear a new one`() = runBlocking {
+        tokens.stored = jwt("user-1", now.plusSeconds(86_400))
+        val another = jwt("user-2", now.plusSeconds(14L * 86_400))
+        answerRefresh(MockResponse().setResponseCode(401)) { tokens.stored = another }
+        auth.ensureFreshToken()
+        assertEquals(another, tokens.stored)
     }
 
     @Test

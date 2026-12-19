@@ -65,6 +65,11 @@ class AuthManager(
     /**
      * Refresh inside the 7-day skew (spec §10.3). Transient failures fall back
      * to the still-valid stored token; only a definitive 401/403 clears it.
+     *
+     * The session can change while the request is out: a sign-out, or a sign-out and another account's
+     * sign-in. The answer belongs to the token it was sent with, so it's saved, or clears the store, only
+     * while that token is still the stored one. Otherwise a late answer would sign the device back in, or
+     * end the new account's session.
      */
     suspend fun ensureFreshToken() {
         val current = tokens.token() ?: return
@@ -72,9 +77,10 @@ class AuthManager(
         val remaining = Duration.between(clock.instant(), payload.expiresAt)
         if (remaining > Duration.ofDays(7)) return
         try {
-            tokens.save(api.authRefresh().token)
+            val refreshed = api.authRefresh().token
+            if (tokens.token() == current) tokens.save(refreshed)
         } catch (definitive: PocketBaseApi.Unauthorized) {
-            tokens.clear()
+            if (tokens.token() == current) tokens.clear()
         } catch (_: Exception) {
             // transient (network/5xx): offline-first never signs the user out (spec §10.3)
         }
