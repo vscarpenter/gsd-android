@@ -82,4 +82,28 @@ class TypedRowsTest {
 
         assertEquals(tagged, TypedRows(tag = " WORK ").addedTo(tagged))
     }
+
+    // A pulled task keeps its tags as the server sent them. Save runs this step every time, and a
+    // rewritten list reads as a tag edit, which then overwrites a tag another device added.
+    @Test
+    fun `a save that typed no tag leaves tags from another client as they are`() {
+        val pulled = task.copy(tags = listOf("Work", " errands "))
+
+        assertEquals(pulled, TypedRows().addedTo(pulled))
+        assertEquals(pulled, TypedRows(tag = "  ").addedTo(pulled))
+    }
+
+    @Test
+    fun `a typed duplicate leaves tags from another client as they are`() {
+        val pulled = task.copy(tags = listOf("Work"))
+
+        assertEquals(pulled, TypedRows(tag = "work").addedTo(pulled))
+    }
+
+    @Test
+    fun `a new tag still tidies the list it joins`() {
+        val pulled = task.copy(tags = listOf("Work"))
+
+        assertEquals(listOf("work", "home"), TypedRows(tag = "Home").addedTo(pulled).tags)
+    }
 }

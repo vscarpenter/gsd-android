@@ -39,8 +39,13 @@ internal fun Task.withSubtask(typed: String): Task {
 /**
  * The tag input's Add: trimmed, lowercased, and deduplicated. Blank text and a duplicate add
  * nothing, and neither does a new tag on a task that holds 20 already.
+ *
+ * Adding nothing returns the task untouched. Save runs this every time, and the merge reads a
+ * rewritten list as a tag edit, so tidying a pulled list here dropped a tag another device added.
  */
 internal fun Task.withTag(typed: String): Task {
-    val normalized = TaskValidator.normalizeTags(tags + typed)
-    return if (normalized.size > MAX_TAGS) this else copy(tags = normalized)
+    val current = TaskValidator.normalizeTags(tags)
+    val normalized = TaskValidator.normalizeTags(current + typed)
+    if (normalized.size == current.size || normalized.size > MAX_TAGS) return this
+    return copy(tags = normalized)
 }
