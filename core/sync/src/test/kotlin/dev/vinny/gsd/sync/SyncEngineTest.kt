@@ -54,8 +54,12 @@ internal open class FakeLocal : SyncLocalStore {
             )
         }
     }
+    // As `SyncQueueDao.requeueFailed` writes it. `RequeueFailedTest` in :core:store pins the SQL itself.
     override suspend fun requeueFailed() {
-        queue.replaceAll { if (it.status == "failed") it.copy(status = "pending") else it }
+        queue.replaceAll {
+            if (it.status == "failed") it.copy(status = "pending", retryCount = 0, lastAttemptAt = null, failedAt = null)
+            else it
+        }
     }
     override suspend fun cursor(): String? = savedCursor
     override suspend fun saveCursor(cursor: String) { savedCursor = cursor }
@@ -507,6 +511,38 @@ class SyncEngineTest {
         local.tasks["synced"] = task("synced")
         val result = engine(remote, local).runSync(false)
         assertTrue(result.notSignedIn)
+    }
+
+    // Sync now revives failed rows and then syncs. A revived row that kept its spent retries sat behind the
+    // five-minute backoff, so that run skipped it, and it showed as pending with nothing tried (spec §9.5).
+    @Test
+    fun `a revived row is tried by the run that revived it`() = runTest {
+        val local = FakeLocal(); val remote = FakeRemote()
+        val edited = task("edited")
+        local.tasks["edited"] = edited
+        local.queue += queueItem(1, edited, SyncOp.CREATE, retryCount = 5, status = "failed",
+            lastAttemptAt = now.toEpochMilli() - 1_000)
+        val sync = engine(remote, local)
+        sync.requeueFailed()
+        val result = sync.runSync(true)
+        assertEquals(1, result.pushed)
+        assertTrue(local.queue.isEmpty())
+    }
+
+    // A revived row gets the five attempts a new row gets. With the spent count kept, one more failure failed it,
+    // and reconcile then moved its unsynced task to Trash.
+    @Test
+    fun `a revived row that fails again stays pending with one retry spent`() = runTest {
+        val local = FakeLocal(); val remote = FakeRemote()
+        val edited = task("edited")
+        local.tasks["edited"] = edited
+        remote.failOnTaskIds += "edited"
+        local.queue += queueItem(1, edited, SyncOp.CREATE, retryCount = 5, status = "failed",
+            lastAttemptAt = now.toEpochMilli() - 600_000)
+        val sync = engine(remote, local)
+        sync.requeueFailed()
+        sync.runSync(true)
+        assertEquals(listOf("pending" to 1), local.queue.map { it.status to it.retryCount })
     }
 
     @Test

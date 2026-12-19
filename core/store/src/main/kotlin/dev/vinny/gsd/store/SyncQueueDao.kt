@@ -27,7 +27,14 @@ interface SyncQueueDao {
     )
     suspend fun bumpRetry(id: Long, retryCount: Int, error: String, attemptAt: Long, status: String, failedAt: Long?)
 
-    @Query("UPDATE sync_queue SET status = 'pending' WHERE status = 'failed'")
+    /**
+     * A revived row starts over: no spent retries and no backoff, so the run that revived it tries it and it gets
+     * the five attempts a new row gets (spec §9.5). `lastError` stays until the next attempt replaces it.
+     */
+    @Query(
+        "UPDATE sync_queue SET status = 'pending', retryCount = 0, lastAttemptAt = NULL, failedAt = NULL " +
+            "WHERE status = 'failed'",
+    )
     suspend fun requeueFailed()
 
     @Query("SELECT COUNT(*) FROM sync_queue WHERE taskId = :taskId AND status IN ('pending', 'failed')")
