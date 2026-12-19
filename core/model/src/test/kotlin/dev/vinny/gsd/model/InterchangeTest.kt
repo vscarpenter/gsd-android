@@ -342,6 +342,27 @@ class InterchangeTest {
         assertEquals(setOf("left-out-000000000001"), deleted)
     }
 
+    // Replace refuses a file whose task rows are all skipped (spec §8.16). A skipped smart view is not
+    // a task row, so the two are counted apart.
+    @Test
+    fun `parse counts the task rows it skipped apart from smart views`() {
+        val raw = """{"version":"2.2.0","tasks":[{"id":"undecodable-000000001","title":42},"not an object"],
+            "archivedTasks":[{"id":"archived-000000000001","title":42}],
+            "deletedTasks":[{"id":"deleted-0000000000001","title":42}],
+            "smartViews":[{"id":"x"}]}"""
+
+        val parsed = Interchange.parse(raw)
+
+        assertEquals(4, parsed.skippedTaskRows)
+        assertEquals(5, parsed.skipped)
+    }
+
+    @Test
+    fun `a backup that skips no task row counts none`() {
+        val raw = """{"version":"2.2.0","tasks":[],"smartViews":[{"id":"x"}]}"""
+        assertEquals(0, Interchange.parse(raw).skippedTaskRows)
+    }
+
     @Test
     fun `a smart view over a bound is skipped and counted`() {
         val longName = "n".repeat(81)

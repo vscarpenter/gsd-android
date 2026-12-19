@@ -5,6 +5,7 @@ import dev.vinny.gsd.model.BackupAppPreferences
 import dev.vinny.gsd.model.BackupArchiveSettings
 import dev.vinny.gsd.model.BackupImport
 import dev.vinny.gsd.model.BackupNotificationSettings
+import dev.vinny.gsd.model.Interchange
 import dev.vinny.gsd.model.MergePlan
 import dev.vinny.gsd.model.ReplacePlan
 import dev.vinny.gsd.model.SmartViewLimits
@@ -48,6 +49,12 @@ class ImportApplier(
         var skipped = import.skipped + overLimit.size
         // The backup lists a skipped task, so Replace must not delete this device's copy of it, in any store
         val skippedIds = overLimit.map { it.id }.toSet() + import.skippedTaskIds
+        // Replace deletes what the file doesn't name. A file that lists task rows and yields none isn't a
+        // backup this app can restore, such as another app's export, so it's refused before the first write.
+        val restorable = tasks.size + (env.archivedTasks?.size ?: 0) + (env.deletedTasks?.size ?: 0)
+        if (mode == ImportMode.REPLACE && restorable == 0 && import.skippedTaskRows + overLimit.size > 0) {
+            throw Interchange.NotABackup("None of the file's task rows can be imported")
+        }
         // Configuration first, so a task with no offset resolves to the default this import brings (D-10)
         if (mode == ImportMode.REPLACE) { // merge never adopts another device's configuration (P§2.2)
             env.notificationSettings?.let { db.notificationSettingsDao().upsert(it.toEntity()) }

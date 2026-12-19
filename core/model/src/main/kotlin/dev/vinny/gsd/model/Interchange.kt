@@ -19,13 +19,16 @@ import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * [skippedTaskIds] are the ids of `tasks` rows the backup lists but that didn't decode. A Replace must not read
- * such a task as left out of the backup and delete it (spec §8.16).
+ * such a task as left out of the backup and delete it (spec §8.16). [skippedTaskRows] counts those rows across
+ * the three task arrays, with or without an id. [skipped] also counts smart views, so it can't say whether a
+ * file's task rows were all unreadable.
  */
 data class BackupImport(
     val envelope: BackupEnvelope,
     val version: String,
     val skipped: Int,
     val skippedTaskIds: Set<String> = emptySet(),
+    val skippedTaskRows: Int = 0,
 )
 
 /**
@@ -36,7 +39,10 @@ data class BackupImport(
 object Interchange {
     class TooLarge(message: String) : Exception(message)
 
-    /** The file has no `tasks` array, so it isn't a GSD export. Web and iOS refuse it too. */
+    /**
+     * The file isn't a GSD export this app can restore. It has no `tasks` array, or a Replace found rows in it
+     * and none it can import (spec §8.16).
+     */
     class NotABackup(message: String) : Exception(message)
 
     /** 2.2.0 adds the top three pick, `focusDate` and `focusRank`, omitted when unset (spec-top-three.md §7). */
@@ -127,11 +133,13 @@ object Interchange {
         if (total > limitTasks) throw TooLarge("Import exceeds $limitTasks tasks") // before decode work
 
         var skipped = 0
+        var skippedTaskRows = 0
         val skippedTaskIds = mutableSetOf<String>()
         // A row that doesn't decode still names its task, in any of the three arrays
         fun <T : Any> rows(entries: JsonArray, wrap: (Task, JsonElement) -> T): List<T> = entries.mapNotNull { entry ->
             importedTask(entry)?.let { wrap(it, entry) } ?: run {
                 skipped++
+                skippedTaskRows++
                 readableId(entry)?.let { skippedTaskIds += it }
                 null
             }
@@ -160,6 +168,7 @@ object Interchange {
             version = version,
             skipped = skipped,
             skippedTaskIds = skippedTaskIds,
+            skippedTaskRows = skippedTaskRows,
         )
     }
 

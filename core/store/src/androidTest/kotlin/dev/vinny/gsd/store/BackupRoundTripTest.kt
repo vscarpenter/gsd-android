@@ -23,6 +23,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -371,7 +372,8 @@ class BackupRoundTripTest {
     fun replaceMode_keepsATaskTheBackupListsOnlyAsAnArchivedRowThatDoesNotDecode() = runTest {
         val live = taskStore.add(draft("archived-row1", "live here"))
         db.archivedTaskDao().upsert(draft("archived-row2", "archived here").toEntity().toArchived(archivedAt = 1_000))
-        val raw = """{"version":"2.2.0","tasks":[],"archivedTasks":[
+        val raw = """{"version":"2.2.0","tasks":[{"id":"fits-a00001","title":"fine","urgent":false,"important":false,
+            "createdAt":"2026-06-15T08:30:00.500Z","updatedAt":"2026-06-15T08:30:00.500Z"}],"archivedTasks":[
             {"id":"archived-row1","title":42},{"id":"archived-row2","title":42}]}"""
 
         applier.apply(Interchange.parse(raw), ImportMode.REPLACE)
@@ -379,6 +381,101 @@ class BackupRoundTripTest {
         assertNotNull(taskStore.get(live.id))
         assertTrue(queuedFor(live.id).none { it.operation == SyncOp.DELETE })
         assertNotNull(db.archivedTaskDao().byId("archived-row2"))
+    }
+
+    /**
+     * A file whose task rows are all skipped isn't a backup this app can restore, such as another app's export.
+     * Replace imported nothing from it and still deleted every task it didn't name, here and on the server.
+     * It's refused before the first write (spec §8.16).
+     */
+    @Test
+    fun replaceMode_refusesAFileWhoseRowsAllFailToDecode() = runTest {
+        val named = taskStore.add(draft("named-000001", "named"))
+        val unnamed = taskStore.add(draft("unnamed-0001", "unnamed"))
+        db.archivedTaskDao().upsert(draft("archived-0001").toEntity().toArchived(archivedAt = 1_000))
+        val queueBefore = db.syncQueueDao().pending()
+        val raw = """{"version":"2.2.0","tasks":[{"id":"named-000001","title":42},{"name":"not a task"}],
+            "archivedTasks":[],"archiveSettings":{"enabled":true,"archiveAfterDays":7}}"""
+        val archiveSettingsBefore = db.archiveSettingsDao().get()
+
+        assertFailsWith<Interchange.NotABackup> { applier.apply(Interchange.parse(raw), ImportMode.REPLACE) }
+
+        assertNotNull(taskStore.get(named.id))
+        assertNotNull(taskStore.get(unnamed.id))
+        assertNotNull(db.archivedTaskDao().byId("archived-0001"))
+        assertEquals(queueBefore, db.syncQueueDao().pending())
+        assertEquals(archiveSettingsBefore, db.archiveSettingsDao().get()) // its settings aren't adopted either
+    }
+
+    /** The applier skips a row over a local limit after the parse, and those count the same way. */
+    @Test
+    fun replaceMode_refusesAFileWhoseRowsAreAllOverALocalLimit() = runTest {
+        val tooLong = draft("ios-title01", "x".repeat(79) + "👍")
+        db.taskDao().upsert(tooLong.toEntity())
+        val unnamed = taskStore.add(draft("unnamed-0001", "unnamed"))
+
+        assertFailsWith<Interchange.NotABackup> {
+            applier.apply(BackupImport(BackupEnvelope(tasks = listOf(tooLong)), "2.2.0", 0), ImportMode.REPLACE)
+        }
+
+        assertNotNull(db.taskDao().byId(tooLong.id))
+        assertNotNull(taskStore.get(unnamed.id))
+        assertTrue(queuedFor(unnamed.id).none { it.operation == SyncOp.DELETE })
+    }
+
+    /** One readable row in any of the three arrays makes the file a backup. */
+    @Test
+    fun replaceMode_stillTakesAFileWhoseOnlyReadableRowIsArchived() = runTest {
+        val leftOut = taskStore.add(draft("left-out001", "left out"))
+        val kept = taskStore.add(draft("undecoded01", "kept"))
+        val envelope = BackupEnvelope(
+            tasks = emptyList(),
+            archivedTasks = listOf(ArchivedTask(draft("archived-ok01", "from backup"), Instant.EPOCH)),
+        )
+
+        applier.apply(
+            BackupImport(envelope, "2.2.0", skipped = 1, skippedTaskIds = setOf(kept.id), skippedTaskRows = 1),
+            ImportMode.REPLACE,
+        )
+
+        assertNotNull(db.archivedTaskDao().byId("archived-ok01"))
+        assertNotNull(taskStore.get(kept.id))
+        assertNull(taskStore.get(leftOut.id))
+    }
+
+    /** A file that lists no rows is a backup of nothing, and Replace still clears the device. */
+    @Test
+    fun replaceMode_stillTakesABackupOfNothing() = runTest {
+        val gone = taskStore.add(draft("gone-000001", "gone"))
+
+        val summary = applier.apply(Interchange.parse("""{"version":"2.2.0","tasks":[]}"""), ImportMode.REPLACE)
+
+        assertEquals(ImportSummary(imported = 0, skipped = 0), summary)
+        assertNull(taskStore.get(gone.id))
+    }
+
+    /** A skipped smart view isn't a task row, so it doesn't make a backup of nothing unreadable. */
+    @Test
+    fun replaceMode_aSkippedSmartViewDoesNotRefuseABackupOfNothing() = runTest {
+        val gone = taskStore.add(draft("gone-000001", "gone"))
+        val raw = """{"version":"2.2.0","tasks":[],"smartViews":[{"id":"x"}]}"""
+
+        val summary = applier.apply(Interchange.parse(raw), ImportMode.REPLACE)
+
+        assertEquals(ImportSummary(imported = 0, skipped = 1), summary)
+        assertNull(taskStore.get(gone.id))
+    }
+
+    /** Merge deletes nothing, so it still reports the rows it skipped. */
+    @Test
+    fun mergeMode_stillReportsAFileWhoseRowsAreAllSkipped() = runTest {
+        val kept = taskStore.add(draft("kept-000001", "kept"))
+        val raw = """{"version":"2.2.0","tasks":[{"id":"x","title":42},{"name":"not a task"}]}"""
+
+        val summary = applier.apply(Interchange.parse(raw), ImportMode.MERGE)
+
+        assertEquals(ImportSummary(imported = 0, skipped = 2), summary)
+        assertNotNull(taskStore.get(kept.id))
     }
 
     /**
