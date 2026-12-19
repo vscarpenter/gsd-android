@@ -443,6 +443,47 @@ class BackupRoundTripTest {
         assertNull(taskStore.get(leftOut.id))
     }
 
+    @Test
+    fun replaceMode_stillTakesAFileWhoseOnlyReadableRowIsTrashed() = runTest {
+        val leftOut = taskStore.add(draft("left-out001", "left out"))
+        val envelope = BackupEnvelope(
+            tasks = emptyList(),
+            deletedTasks = listOf(DeletedTask(draft("trashed-ok01", "from backup"), Instant.EPOCH)),
+        )
+
+        applier.apply(BackupImport(envelope, "2.2.0", skipped = 1, skippedTaskRows = 1), ImportMode.REPLACE)
+
+        assertNotNull(db.deletedTaskDao().byId("trashed-ok01"))
+        assertNull(taskStore.get(leftOut.id))
+    }
+
+    /**
+     * The file lists one task twice: a live row that doesn't decode, and a readable archived row. This device's
+     * live copy is kept, so the archived row has nowhere to land and nothing is imported. Replace used to go
+     * on and delete every other task.
+     */
+    @Test
+    fun replaceMode_isRefusedWhenItsOnlyReadableRowNamesASkippedTask() = runTest {
+        val twice = taskStore.add(draft("twice-000001", "live here"))
+        val other = taskStore.add(draft("other-000001", "live here"))
+        val envelope = BackupEnvelope(
+            tasks = emptyList(),
+            archivedTasks = listOf(ArchivedTask(draft("twice-000001", "from backup"), Instant.EPOCH)),
+        )
+
+        assertFailsWith<Interchange.NotABackup> {
+            applier.apply(
+                BackupImport(envelope, "2.2.0", skipped = 1, skippedTaskIds = setOf(twice.id), skippedTaskRows = 1),
+                ImportMode.REPLACE,
+            )
+        }
+
+        assertNotNull(taskStore.get(twice.id))
+        assertNotNull(taskStore.get(other.id))
+        assertNull(db.archivedTaskDao().byId(twice.id))
+        assertTrue(queuedFor(other.id).none { it.operation == SyncOp.DELETE })
+    }
+
     /** A file that lists no rows is a backup of nothing, and Replace still clears the device. */
     @Test
     fun replaceMode_stillTakesABackupOfNothing() = runTest {

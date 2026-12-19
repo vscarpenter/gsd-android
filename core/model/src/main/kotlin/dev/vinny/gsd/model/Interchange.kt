@@ -295,4 +295,25 @@ object ReplacePlan {
         imported: Collection<String>,
         skipped: Collection<String>,
     ): Set<String> = existing.toSet() - imported.toSet() - skipped.toSet()
+
+    /**
+     * Whether a Replace would restore nothing from a file that lists task rows. Such a file isn't a backup
+     * this app can restore, such as another app's export, and Replace would still delete every task the file
+     * doesn't name. So the import is refused (spec §8.16).
+     *
+     * [liveTasks] counts the `tasks` rows that passed every check. An archived or trashed row counts unless
+     * the file also lists its id as a skipped row: Replace keeps this device's copy of that task, and the
+     * kept copy wins over the row. [skippedRows] counts the task rows that were skipped, in all three
+     * arrays. A file that lists no rows at all is a backup of nothing, which Replace still restores.
+     */
+    fun restoresNothing(
+        liveTasks: Int,
+        archivedIds: Collection<String>,
+        deletedIds: Collection<String>,
+        skippedIds: Set<String>,
+        skippedRows: Int,
+    ): Boolean {
+        val landing = liveTasks + archivedIds.count { it !in skippedIds } + deletedIds.count { it !in skippedIds }
+        return landing == 0 && skippedRows > 0
+    }
 }

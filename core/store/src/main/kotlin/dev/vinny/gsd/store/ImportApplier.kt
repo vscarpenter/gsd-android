@@ -51,8 +51,14 @@ class ImportApplier(
         val skippedIds = overLimit.map { it.id }.toSet() + import.skippedTaskIds
         // Replace deletes what the file doesn't name. A file that lists task rows and yields none isn't a
         // backup this app can restore, such as another app's export, so it's refused before the first write.
-        val restorable = tasks.size + (env.archivedTasks?.size ?: 0) + (env.deletedTasks?.size ?: 0)
-        if (mode == ImportMode.REPLACE && restorable == 0 && import.skippedTaskRows + overLimit.size > 0) {
+        val restoresNothing = ReplacePlan.restoresNothing(
+            liveTasks = tasks.size,
+            archivedIds = env.archivedTasks.orEmpty().map { it.task.id },
+            deletedIds = env.deletedTasks.orEmpty().map { it.task.id },
+            skippedIds = skippedIds,
+            skippedRows = import.skippedTaskRows + overLimit.size,
+        )
+        if (mode == ImportMode.REPLACE && restoresNothing) {
             throw Interchange.NotABackup("None of the file's task rows can be imported")
         }
         // Configuration first, so a task with no offset resolves to the default this import brings (D-10)

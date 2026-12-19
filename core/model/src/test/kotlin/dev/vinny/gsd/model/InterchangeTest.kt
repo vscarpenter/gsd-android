@@ -4,6 +4,7 @@ import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -340,6 +341,46 @@ class InterchangeTest {
         )
 
         assertEquals(setOf("left-out-000000000001"), deleted)
+    }
+
+    private fun restoresNothing(
+        liveTasks: Int = 0,
+        archivedIds: List<String> = emptyList(),
+        deletedIds: List<String> = emptyList(),
+        skippedIds: Set<String> = emptySet(),
+        skippedRows: Int = 0,
+    ) = ReplacePlan.restoresNothing(liveTasks, archivedIds, deletedIds, skippedIds, skippedRows)
+
+    // Replace deletes what the file doesn't name. A file that lists rows and yields none would import
+    // nothing and still delete every task on the device, so Replace refuses it (spec §8.16).
+    @Test
+    fun `a file whose task rows are all skipped restores nothing`() {
+        assertTrue(restoresNothing(skippedRows = 2))
+        assertTrue(restoresNothing(skippedIds = setOf("named-000001"), skippedRows = 2))
+    }
+
+    @Test
+    fun `a file that lists no rows is a backup of nothing, which Replace restores`() {
+        assertFalse(restoresNothing())
+    }
+
+    @Test
+    fun `one readable row in any of the three arrays makes the file a backup`() {
+        assertFalse(restoresNothing(liveTasks = 1, skippedRows = 3))
+        assertFalse(restoresNothing(archivedIds = listOf("archived-0001"), skippedRows = 3))
+        assertFalse(restoresNothing(deletedIds = listOf("deleted-00001"), skippedRows = 3))
+    }
+
+    // Replace keeps this device's copy of a skipped task, and the kept copy wins over an archived or
+    // trashed row with its id. So that row never lands, and it doesn't make the file a backup.
+    @Test
+    fun `an archived or trashed row that names a skipped task does not count`() {
+        val skipped = setOf("twice-000001")
+        assertTrue(restoresNothing(archivedIds = listOf("twice-000001"), skippedIds = skipped, skippedRows = 1))
+        assertTrue(restoresNothing(deletedIds = listOf("twice-000001"), skippedIds = skipped, skippedRows = 1))
+        assertFalse(
+            restoresNothing(archivedIds = listOf("twice-000001", "other-000001"), skippedIds = skipped, skippedRows = 1),
+        )
     }
 
     // Replace refuses a file whose task rows are all skipped (spec §8.16). A skipped smart view is not
