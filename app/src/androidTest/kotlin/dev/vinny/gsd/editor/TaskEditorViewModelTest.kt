@@ -2,6 +2,7 @@ package dev.vinny.gsd.editor
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.vinny.gsd.model.Subtask
 import dev.vinny.gsd.model.Task
 import dev.vinny.gsd.store.GsdDatabase
 import dev.vinny.gsd.store.TaskStore
@@ -140,5 +141,71 @@ class TaskEditorViewModelTest {
         assertEquals("error", withTimeout(5_000) { outcome.await() })
         assertEquals("existing", store.get(saved.id)?.title)
         assertNotNull(viewModel.draft.value) // the sheet stays open so the user can shorten it
+    }
+
+    /**
+     * A subtask or tag typed into its input and never added was lost at Save. The rule is pinned in the
+     * JVM suite (`TypedRowsTest`). These pin that save applies it and that typed text ends with its draft.
+     */
+    @Test
+    fun aSaveAddsTypedRowsToANewTask(): Unit = runBlocking {
+        viewModel.openNew(null)
+        viewModel.edit { it.copy(title = "new") }
+        viewModel.typed.subtask = "write the intro"
+        viewModel.typed.tag = "Writing"
+        val done = CompletableDeferred<Unit>()
+        viewModel.save(onDone = { done.complete(Unit) }, onError = { done.completeExceptionally(AssertionError(it)) })
+        withTimeout(5_000) { done.await() }
+
+        val stored = store.observeTasks().first().single()
+        assertEquals(listOf("write the intro"), stored.subtasks.map { it.title })
+        assertEquals(listOf("writing"), stored.tags)
+    }
+
+    @Test
+    fun aSaveAddsATypedSubtaskToAnExistingTask(): Unit = runBlocking {
+        val saved = store.add(
+            Task(
+                title = "existing", urgent = true, important = true, createdAt = t0, updatedAt = t0,
+                subtasks = listOf(Subtask(id = "sub00001", title = "outline")),
+            ),
+        )
+        viewModel.openExisting(saved.id)
+        viewModel.draft.first { it != null }
+
+        viewModel.typed.subtask = "write the intro"
+        val done = CompletableDeferred<Unit>()
+        viewModel.save(onDone = { done.complete(Unit) }, onError = { done.completeExceptionally(AssertionError(it)) })
+        withTimeout(5_000) { done.await() }
+
+        assertEquals(listOf("outline", "write the intro"), store.get(saved.id)?.subtasks?.map { it.title })
+    }
+
+    /** Save is Add and then save, so a rejected save leaves the typed text as a row and the input empty. */
+    @Test
+    fun aRejectedSaveKeepsTheTypedSubtaskAsARow(): Unit = runBlocking {
+        viewModel.openNew(null)
+        viewModel.edit { it.copy(title = "x".repeat(81)) }
+        viewModel.typed.subtask = "write the intro"
+        val outcome = CompletableDeferred<String>()
+        viewModel.save(onDone = { outcome.complete("done") }, onError = { outcome.complete("error") })
+
+        assertEquals("error", withTimeout(5_000) { outcome.await() })
+        assertEquals(listOf("write the intro"), viewModel.draft.value?.subtasks?.map { it.title })
+        assertEquals("", viewModel.typed.subtask)
+    }
+
+    /** The view model outlives the sheet, so text typed into a cancelled editor must not reach the next task. */
+    @Test
+    fun aClosedEditorLeavesNoTypedTextForTheNextOne() {
+        viewModel.openNew(null)
+        viewModel.typed.subtask = "half-typed"
+        viewModel.typed.tag = "half"
+
+        viewModel.dismiss()
+        viewModel.openNew(null)
+
+        assertEquals("", viewModel.typed.subtask)
+        assertEquals("", viewModel.typed.tag)
     }
 }

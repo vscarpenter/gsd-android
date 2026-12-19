@@ -1,5 +1,6 @@
 package dev.vinny.gsd.editor
 
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -44,7 +45,10 @@ class TaskEditorDepthTest {
     private fun editor(draft: Task, allTasks: List<Task> = emptyList(), onEdit: ((Task) -> Task) -> Unit) {
         rule.setContent {
             GsdTheme {
-                EditorContent(draft = draft, canSave = true, onEdit = onEdit, onSave = {}, defaultReminder = 15, allTasks = allTasks)
+                EditorContent(
+                    draft = draft, canSave = true, onEdit = onEdit, typed = remember { TypedRows() }, onSave = {},
+                    defaultReminder = 15, allTasks = allTasks,
+                )
             }
         }
     }

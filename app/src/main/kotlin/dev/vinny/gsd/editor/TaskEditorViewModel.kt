@@ -20,6 +20,12 @@ class TaskEditorViewModel(private val store: TaskStore) : ViewModel() {
     private val _draft = MutableStateFlow<Task?>(null)
     val draft: StateFlow<Task?> = _draft.asStateFlow()
 
+    /**
+     * Text in the subtask and tag inputs that is not a row yet. [save] adds it first. It clears with
+     * the draft, because this view model outlives the sheet.
+     */
+    val typed = TypedRows()
+
     val allTasks: StateFlow<List<Task>> = store.observeTasks()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -57,6 +63,7 @@ class TaskEditorViewModel(private val store: TaskStore) : ViewModel() {
         viewModelScope.launch {
             original = store.get(id)
             opened = original
+            typed.clear()
             _draft.value = original
             if (original == null) onMissing() // friendly not-found, never a blank screen (§6.4)
         }
@@ -72,6 +79,9 @@ class TaskEditorViewModel(private val store: TaskStore) : ViewModel() {
      * [onMissing] runs when the task was deleted in the meantime. Nothing is written then.
      */
     fun save(onDone: () -> Unit, onError: (TaskValidationError) -> Unit, onMissing: () -> Unit = {}) {
+        // A subtask or tag typed and never added used to be lost here. Save adds it first, as iOS does.
+        edit(typed::addedTo)
+        typed.clear()
         val edited = _draft.value ?: return
         val loaded = original
         viewModelScope.launch {
@@ -84,6 +94,7 @@ class TaskEditorViewModel(private val store: TaskStore) : ViewModel() {
                         EditorRules.merge(current, loaded, edited, defaultReminder)
                     }
                 }
+                typed.clear()
                 _draft.value = null
                 if (saved == null) onMissing() else onDone()
             } catch (error: TaskValidationError) {
@@ -99,6 +110,7 @@ class TaskEditorViewModel(private val store: TaskStore) : ViewModel() {
     fun hasUnsavedChanges(): Boolean = _draft.value.let { it != null && it != opened }
 
     fun dismiss() {
+        typed.clear()
         _draft.value = null
     }
 }
