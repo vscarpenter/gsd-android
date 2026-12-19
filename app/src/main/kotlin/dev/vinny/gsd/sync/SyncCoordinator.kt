@@ -302,16 +302,14 @@ class SyncCoordinator(
      * Erase every remote record (spec §9.8): fresh index, DELETE each with the
      * ~100 ms throttle, clear the queue only after ALL deletes succeed. A dead
      * session throws so callers refuse to wipe local data on a false success.
+     * That includes a token the server refuses long before it expires: its listing
+     * is empty, so [RemoteEraser] asks the server whose token it is before it deletes.
      */
     suspend fun eraseRemote(remote: SyncRemote) {
         if (!_signedIn.value) return // signed-out is a silent no-op
         auth.ensureFreshToken()
-        if (auth.currentUserId() == null) throw PocketBaseApi.Unauthorized(401)
-        val recordIds = BoundedListing.collect("1970-01-01 00:00:00.000Z", remote::listTasks).map { it.id }
-        recordIds.forEach { recordId ->
-            remote.deleteTask(recordId)
-            delay(100)
-        }
+        val owner = auth.currentUserId() ?: throw PocketBaseApi.Unauthorized(401)
+        RemoteEraser(remote).erase(owner)
         db.syncQueueDao().clear()
     }
 
