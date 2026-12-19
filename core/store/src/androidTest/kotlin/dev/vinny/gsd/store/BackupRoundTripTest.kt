@@ -10,6 +10,7 @@ import dev.vinny.gsd.model.BackupImport
 import dev.vinny.gsd.model.BackupNotificationSettings
 import dev.vinny.gsd.model.DeletedTask
 import dev.vinny.gsd.model.FilterCriteria
+import dev.vinny.gsd.model.Interchange
 import dev.vinny.gsd.model.SmartView
 import dev.vinny.gsd.model.Task
 import java.time.Clock
@@ -333,6 +334,51 @@ class BackupRoundTripTest {
         assertNotNull(rowBefore)
         assertEquals(rowBefore, db.taskDao().byId(kept.id))
         assertEquals(queuedBefore, queuedFor(kept.id))
+    }
+
+    /**
+     * A skipped task's only copy can sit in the archive or the Trash. The archive is local only, and archiving
+     * deleted the server record, so a Replace that cleared it there erased the task everywhere.
+     */
+    @Test
+    fun replaceMode_keepsASkippedTasksArchivedCopy() = runTest {
+        val skipped = draft("ios-title01", "x".repeat(79) + "👍")
+        db.archivedTaskDao().upsert(skipped.toEntity().toArchived(archivedAt = 1_000))
+        db.archivedTaskDao().upsert(draft("left-out001").toEntity().toArchived(archivedAt = 1_000))
+        val envelope = BackupEnvelope(tasks = listOf(draft("fits-a00001", "fine"), skipped), archivedTasks = emptyList())
+
+        applier.apply(BackupImport(envelope, "2.2.0", 0), ImportMode.REPLACE)
+
+        assertNotNull(db.archivedTaskDao().byId(skipped.id))
+        assertNull(db.archivedTaskDao().byId("left-out001")) // Replace still clears what the backup leaves out
+    }
+
+    @Test
+    fun replaceMode_keepsASkippedTasksTrashCopy() = runTest {
+        val skipped = draft("ios-title01", "x".repeat(79) + "👍")
+        db.deletedTaskDao().upsert(skipped.toEntity().toDeleted(deletedAt = 1_000))
+        db.deletedTaskDao().upsert(draft("left-out001").toEntity().toDeleted(deletedAt = 1_000))
+        val envelope = BackupEnvelope(tasks = listOf(draft("fits-a00001", "fine"), skipped), deletedTasks = emptyList())
+
+        applier.apply(BackupImport(envelope, "2.2.0", 0), ImportMode.REPLACE)
+
+        assertNotNull(db.deletedTaskDao().byId(skipped.id))
+        assertNull(db.deletedTaskDao().byId("left-out001"))
+    }
+
+    /** An archived row that doesn't decode names its task too, wherever this device keeps its copy. */
+    @Test
+    fun replaceMode_keepsATaskTheBackupListsOnlyAsAnArchivedRowThatDoesNotDecode() = runTest {
+        val live = taskStore.add(draft("archived-row1", "live here"))
+        db.archivedTaskDao().upsert(draft("archived-row2", "archived here").toEntity().toArchived(archivedAt = 1_000))
+        val raw = """{"version":"2.2.0","tasks":[],"archivedTasks":[
+            {"id":"archived-row1","title":42},{"id":"archived-row2","title":42}]}"""
+
+        applier.apply(Interchange.parse(raw), ImportMode.REPLACE)
+
+        assertNotNull(taskStore.get(live.id))
+        assertTrue(queuedFor(live.id).none { it.operation == SyncOp.DELETE })
+        assertNotNull(db.archivedTaskDao().byId("archived-row2"))
     }
 
     /**

@@ -296,14 +296,32 @@ class InterchangeTest {
         assertEquals(emptyList(), parsed.envelope.tasks)
     }
 
-    // Archive and trash rows never reach Replace's delete of live tasks, so their ids aren't reported.
+    // The backup lists these tasks too. Unreported, Replace deleted this device's live copy of one
+    // and archived nothing, and cleared an archived or trashed copy that was the only one.
     @Test
-    fun `parse reports no id for an archived or deleted row that does not decode`() {
+    fun `parse reports the id of an archived or deleted row that does not decode`() {
         val raw = """{"version":"2.2.0","tasks":[],
             "archivedTasks":[{"id":"archived-000000000001","title":42}],
             "deletedTasks":[{"id":"deleted-0000000000001","title":42}]}"""
 
-        assertEquals(emptySet(), Interchange.parse(raw).skippedTaskIds)
+        val parsed = Interchange.parse(raw)
+
+        assertEquals(setOf("archived-000000000001", "deleted-0000000000001"), parsed.skippedTaskIds)
+        assertEquals(2, parsed.skipped)
+    }
+
+    // Replace deletes every task the file doesn't list. A file with no task list isn't a backup of
+    // nothing: it's some other JSON, and it used to read as one that lists no tasks.
+    @Test
+    fun `parse refuses a file with no task list`() {
+        assertFailsWith<Interchange.NotABackup> { Interchange.parse("""{"name":"some other app"}""") }
+        assertFailsWith<Interchange.NotABackup> { Interchange.parse("""{"version":"2.2.0","tasks":"none"}""") }
+        assertFailsWith<Interchange.NotABackup> { Interchange.parse("""{"version":"2.2.0","archivedTasks":[]}""") }
+    }
+
+    @Test
+    fun `parse still reads a backup that lists no tasks`() {
+        assertEquals(emptyList(), Interchange.parse("""{"version":"2.2.0","tasks":[]}""").envelope.tasks)
     }
 
     @Test

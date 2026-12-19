@@ -36,6 +36,9 @@ data class BackupImport(
 object Interchange {
     class TooLarge(message: String) : Exception(message)
 
+    /** The file has no `tasks` array, so it isn't a GSD export. Web and iOS refuse it too. */
+    class NotABackup(message: String) : Exception(message)
+
     /** 2.2.0 adds the top three pick, `focusDate` and `focusRank`, omitted when unset (spec-top-three.md §7). */
     const val ENVELOPE_VERSION = "2.2.0"
 
@@ -104,6 +107,10 @@ object Interchange {
         put("updatedAt", JsonPrimitive(iso(s.updatedAt)))
     }
 
+    /** The id of a row, read on its own so a row that doesn't decode can still be kept. */
+    private fun readableId(entry: JsonElement): String? =
+        ((entry as? JsonObject)?.get("id") as? JsonPrimitive)?.takeIf { it.isString }?.content
+
     /**
      * Lenient, version-tolerant import (P§2.2): 10 MB byte cap first, then the
      * count cap over all three task-bearing arrays, then per-record leniency —
@@ -112,7 +119,8 @@ object Interchange {
     fun parse(raw: String, limitBytes: Int = 10 * 1024 * 1024, limitTasks: Int = 10_000): BackupImport {
         if (raw.toByteArray(Charsets.UTF_8).size > limitBytes) throw TooLarge("Import exceeds size limit")
         val root = Json.parseToJsonElement(raw).jsonObject
-        val taskEntries = root["tasks"]?.jsonArray ?: JsonArray(emptyList())
+        // Replace deletes what the file doesn't list, so a file with no list must not read as an empty one
+        val taskEntries = root["tasks"] as? JsonArray ?: throw NotABackup("Import has no tasks array")
         val archivedEntries = root["archivedTasks"]?.jsonArray
         val deletedEntries = root["deletedTasks"]?.jsonArray
         val total = taskEntries.size + (archivedEntries?.size ?: 0) + (deletedEntries?.size ?: 0)
@@ -120,11 +128,11 @@ object Interchange {
 
         var skipped = 0
         val skippedTaskIds = mutableSetOf<String>()
-        fun decodeTasks(entries: JsonArray): List<Task> = entries.mapNotNull { entry ->
-            importedTask(entry) ?: run {
+        // A row that doesn't decode still names its task, in any of the three arrays
+        fun <T : Any> rows(entries: JsonArray, wrap: (Task, JsonElement) -> T): List<T> = entries.mapNotNull { entry ->
+            importedTask(entry)?.let { wrap(it, entry) } ?: run {
                 skipped++
-                // The id is read on its own, so a row that doesn't decode still names its task
-                ((entry as? JsonObject)?.get("id") as? JsonPrimitive)?.takeIf { it.isString }?.let { skippedTaskIds += it.content }
+                readableId(entry)?.let { skippedTaskIds += it }
                 null
             }
         }
@@ -138,15 +146,9 @@ object Interchange {
         }
         return BackupImport(
             envelope = BackupEnvelope(
-                tasks = decodeTasks(taskEntries),
-                archivedTasks = archivedEntries?.mapNotNull { el ->
-                    importedTask(el)?.let { ArchivedTask(it, timestamp(el, "archivedAt")) }
-                        ?: run { skipped++; null }
-                },
-                deletedTasks = deletedEntries?.mapNotNull { el ->
-                    importedTask(el)?.let { DeletedTask(it, timestamp(el, "deletedAt")) }
-                        ?: run { skipped++; null }
-                },
+                tasks = rows(taskEntries) { task, _ -> task },
+                archivedTasks = archivedEntries?.let { rows(it) { task, el -> ArchivedTask(task, timestamp(el, "archivedAt")) } },
+                deletedTasks = deletedEntries?.let { rows(it) { task, el -> DeletedTask(task, timestamp(el, "deletedAt")) } },
                 smartViews = root["smartViews"]?.jsonArray?.mapNotNull { el ->
                     smartViewOrNull(el)?.takeIf { SmartViewLimits.violation(it) == null }
                         ?: run { skipped++; null }
