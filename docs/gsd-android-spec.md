@@ -1343,6 +1343,7 @@ Every DataStore (`gsd_prefs`, `gsd_auth`, `gsd_widget`) replaces a file it canno
 - **Sync engine tests** (`:core:sync`, JVM) against recorded PocketBase fixtures: LWW both directions (incl. equal-ms no-op), device-local preservation, deletion reconciliation with queue protection, cursor advance/5s rewind + space-form dates, 429 abort, backoff schedule, echo filtering, SSE frame parsing (PB_CONNECT, multi-line data, comment heartbeats), lossy time-entry round-trip.
 - **Room migration tests** (instrumented) per schema version.
 - **Compose UI tests** for the matrix, editor, and adaptive layouts; a launch smoke test per release.
+- **Instrumented tests on the JVM** (added 2026-12-19): `testDebugUnitTest` also runs instrumented tests under Robolectric, one copy of each. `:core:store` runs all of `src/androidTest`, migrations included. `:app` runs each `src/androidTest` test that declares `@RunWith(AndroidJUnit4::class)`: view models, sync, receivers, and the editor sheet. Every other `:app` instrumented test needs a device: most Compose tests, and tests that use the running app or the Android Keystore.
 - TDD (red → green → refactor) per the adopted coding standards. The JVM suite is the gate and must stay fast.
 
 ---

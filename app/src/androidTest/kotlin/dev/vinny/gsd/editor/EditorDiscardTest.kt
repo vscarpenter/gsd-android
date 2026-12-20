@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.vinny.gsd.ComposeDatabaseRule
 import dev.vinny.gsd.store.GsdDatabase
 import dev.vinny.gsd.store.NotificationSettingsStore
@@ -16,6 +17,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
+import org.junit.runner.RunWith
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
@@ -23,6 +25,7 @@ import kotlin.test.assertNull
  * Review finding 25: Save sat at the end of an eleven-section scroll, and a swipe down threw edits
  * away with no prompt. Cancel and Save now sit in a pinned header, and leaving an edited draft asks.
  */
+@RunWith(AndroidJUnit4::class)
 class EditorDiscardTest {
     private val database = ComposeDatabaseRule()
     private val rule = createComposeRule()
