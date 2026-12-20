@@ -90,6 +90,38 @@ class SavedSyncTest {
         assertEquals(stored, cursors.first())
     }
 
+    // A token the server refuses lists as an empty account. That pull must not spend the one-time full
+    // pull: the rows an older build stored would never get the field (iOS docs/2026-12-19-guest-listing.md).
+    @Test
+    fun `a dead session's empty pull does not spend the backfill`() = runTest {
+        val stored = PbDates.cursorAfter(pulledAt.plusSeconds(3_600))
+        val local = FakeLocal().apply { tasks["save-1"] = task("save-1"); savedCursor = stored; contractVersion = 0 }
+        val remote = FakeRemote().apply { rejectIdentity = true } // a guest: nothing listed, auth-refresh refused
+
+        val refused = engine(remote, local).runSync(false)
+
+        assertEquals("error", refused.status)
+        assertEquals(0, local.contractVersion)
+        assertTrue("save-1" in local.tasks) // and nothing was deleted
+
+        remote.rejectIdentity = false // the user signed in again
+        remote.records["r1"] = WireMapper.push(task("save-1", savedAt = savedAt), "mac", "user-1", defaultReminder = 15)
+        engine(remote, local).runSync(false)
+
+        assertEquals(savedAt, local.tasks["save-1"]!!.savedAt)
+        assertEquals(SyncEngine.PULL_CONTRACT_VERSION, local.contractVersion)
+    }
+
+    @Test
+    fun `a finished run of an empty account spends the backfill`() = runTest {
+        val local = FakeLocal().apply { contractVersion = 0 }
+
+        val result = engine(FakeRemote(), local).runSync(false)
+
+        assertEquals("success", result.status)
+        assertEquals(SyncEngine.PULL_CONTRACT_VERSION, local.contractVersion)
+    }
+
     @Test
     fun `a current cursor keeps the strictly-newer rule`() = runTest {
         val local = FakeLocal().apply {
