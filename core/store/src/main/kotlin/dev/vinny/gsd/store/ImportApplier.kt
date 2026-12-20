@@ -5,7 +5,9 @@ import dev.vinny.gsd.model.BackupAppPreferences
 import dev.vinny.gsd.model.BackupArchiveSettings
 import dev.vinny.gsd.model.BackupImport
 import dev.vinny.gsd.model.BackupNotificationSettings
+import dev.vinny.gsd.model.Interchange
 import dev.vinny.gsd.model.MergePlan
+import dev.vinny.gsd.model.ReplacePlan
 import dev.vinny.gsd.model.SmartViewLimits
 import dev.vinny.gsd.model.Task
 import dev.vinny.gsd.model.TaskJson
@@ -45,6 +47,20 @@ class ImportApplier(
         val now = clock.instant()
         val (tasks, overLimit) = env.tasks.partition { it.passesValidation(now) }
         var skipped = import.skipped + overLimit.size
+        // The backup lists a skipped task, so Replace must not delete this device's copy of it, in any store
+        val skippedIds = overLimit.map { it.id }.toSet() + import.skippedTaskIds
+        // Replace deletes what the file doesn't name. A file that lists task rows and yields none isn't a
+        // backup this app can restore, such as another app's export, so it's refused before the first write.
+        val restoresNothing = ReplacePlan.restoresNothing(
+            liveTasks = tasks.size,
+            archivedIds = env.archivedTasks.orEmpty().map { it.task.id },
+            deletedIds = env.deletedTasks.orEmpty().map { it.task.id },
+            skippedIds = skippedIds,
+            skippedRows = import.skippedTaskRows + overLimit.size,
+        )
+        if (mode == ImportMode.REPLACE && restoresNothing) {
+            throw Interchange.NotABackup("None of the file's task rows can be imported")
+        }
         // Configuration first, so a task with no offset resolves to the default this import brings (D-10)
         if (mode == ImportMode.REPLACE) { // merge never adopts another device's configuration (P§2.2)
             env.notificationSettings?.let { db.notificationSettingsDao().upsert(it.toEntity()) }
@@ -53,7 +69,7 @@ class ImportApplier(
         }
         val imported = when (mode) {
             ImportMode.REPLACE -> {
-                taskStore.replaceAll(tasks)
+                taskStore.replaceAll(tasks, skippedIds)
                 tasks.size
             }
             ImportMode.MERGE -> {
@@ -74,14 +90,20 @@ class ImportApplier(
         }
 
         env.archivedTasks?.let { rows ->
-            if (mode == ImportMode.REPLACE) db.archivedTaskDao().clear()
+            if (mode == ImportMode.REPLACE) {
+                ReplacePlan.deletions(db.archivedTaskDao().allIds(), imported = emptyList(), skipped = skippedIds)
+                    .chunked(SQL_IN_CHUNK_SIZE).forEach { db.archivedTaskDao().deleteByIds(it) }
+            }
             val keep = db.archivedTaskDao().allIds().toSet()
             rows.filter { it.task.id !in activeIds && it.task.id !in keep }
                 .forEach { db.archivedTaskDao().upsert(it.task.toEntity().toArchived(it.archivedAt.toEpochMilli())) }
         }
 
         env.deletedTasks?.let { rows ->
-            if (mode == ImportMode.REPLACE) db.deletedTaskDao().clear()
+            if (mode == ImportMode.REPLACE) {
+                ReplacePlan.deletions(db.deletedTaskDao().allIds(), imported = emptyList(), skipped = skippedIds)
+                    .chunked(SQL_IN_CHUNK_SIZE).forEach { db.deletedTaskDao().deleteByIds(it) }
+            }
             val archived = db.archivedTaskDao().allIds().toSet()
             val keep = db.deletedTaskDao().allIds().toSet()
             rows.filter { it.task.id !in activeIds && it.task.id !in archived && it.task.id !in keep }

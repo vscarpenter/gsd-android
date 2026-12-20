@@ -4,6 +4,7 @@ import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -263,6 +264,144 @@ class InterchangeTest {
         assertTrue(newA.id != "collide-id-000000000")
         assertEquals(listOf(newA.id), newB.dependencies)
         assertEquals(newA.id, newB.parentTaskId)
+    }
+
+    /**
+     * iOS counts title characters and Android counts UTF-16 units, so a task in the user's own backup can
+     * fail this build's validator. Replace took it for left out, deleted the row, and queued a server delete.
+     */
+    @Test
+    fun `a replace keeps an existing task the backup lists but validation skips`() {
+        val deleted = ReplacePlan.deletions(
+            existing = listOf("fits-0000000000000001", "over-limit-0000000001"),
+            imported = listOf("fits-0000000000000001"),
+            skipped = listOf("over-limit-0000000001"),
+        )
+
+        assertEquals(emptySet(), deleted)
+    }
+
+    // A row that doesn't decode still names its task, so Replace can keep this device's copy of it.
+    @Test
+    fun `parse reports the id of a task row that does not decode`() {
+        val raw = """{"version":"2.2.0","tasks":[
+            {"id":"undecodable-000000001","title":42},
+            {"title":"a row with no id"},
+            "not an object"
+        ]}"""
+
+        val parsed = Interchange.parse(raw)
+
+        assertEquals(setOf("undecodable-000000001"), parsed.skippedTaskIds)
+        assertEquals(3, parsed.skipped)
+        assertEquals(emptyList(), parsed.envelope.tasks)
+    }
+
+    // The backup lists these tasks too. Unreported, Replace deleted this device's live copy of one
+    // and archived nothing, and cleared an archived or trashed copy that was the only one.
+    @Test
+    fun `parse reports the id of an archived or deleted row that does not decode`() {
+        val raw = """{"version":"2.2.0","tasks":[],
+            "archivedTasks":[{"id":"archived-000000000001","title":42}],
+            "deletedTasks":[{"id":"deleted-0000000000001","title":42}]}"""
+
+        val parsed = Interchange.parse(raw)
+
+        assertEquals(setOf("archived-000000000001", "deleted-0000000000001"), parsed.skippedTaskIds)
+        assertEquals(2, parsed.skipped)
+    }
+
+    // Replace deletes every task the file doesn't list. A file with no task list isn't a backup of
+    // nothing: it's some other JSON, and it used to read as one that lists no tasks.
+    @Test
+    fun `parse refuses a file with no task list`() {
+        assertFailsWith<Interchange.NotABackup> { Interchange.parse("""{"name":"some other app"}""") }
+        assertFailsWith<Interchange.NotABackup> { Interchange.parse("""{"version":"2.2.0","tasks":"none"}""") }
+        assertFailsWith<Interchange.NotABackup> { Interchange.parse("""{"version":"2.2.0","archivedTasks":[]}""") }
+    }
+
+    @Test
+    fun `parse still reads a backup that lists no tasks`() {
+        assertEquals(emptyList(), Interchange.parse("""{"version":"2.2.0","tasks":[]}""").envelope.tasks)
+    }
+
+    @Test
+    fun `a backup whose tasks all fail validation deletes nothing`() {
+        val existing = listOf("over-limit-0000000001", "over-limit-0000000002")
+
+        assertEquals(emptySet(), ReplacePlan.deletions(existing, imported = emptyList(), skipped = existing))
+    }
+
+    @Test
+    fun `a task the backup leaves out is still deleted`() {
+        val deleted = ReplacePlan.deletions(
+            existing = listOf("fits-0000000000000001", "over-limit-0000000001", "left-out-000000000001"),
+            imported = listOf("fits-0000000000000001", "brand-new-00000000001"),
+            skipped = listOf("over-limit-0000000001", "skipped-and-not-here1"),
+        )
+
+        assertEquals(setOf("left-out-000000000001"), deleted)
+    }
+
+    private fun restoresNothing(
+        liveTasks: Int = 0,
+        archivedIds: List<String> = emptyList(),
+        deletedIds: List<String> = emptyList(),
+        skippedIds: Set<String> = emptySet(),
+        skippedRows: Int = 0,
+    ) = ReplacePlan.restoresNothing(liveTasks, archivedIds, deletedIds, skippedIds, skippedRows)
+
+    // Replace deletes what the file doesn't name. A file that lists rows and yields none would import
+    // nothing and still delete every task on the device, so Replace refuses it (spec §8.16).
+    @Test
+    fun `a file whose task rows are all skipped restores nothing`() {
+        assertTrue(restoresNothing(skippedRows = 2))
+        assertTrue(restoresNothing(skippedIds = setOf("named-000001"), skippedRows = 2))
+    }
+
+    @Test
+    fun `a file that lists no rows is a backup of nothing, which Replace restores`() {
+        assertFalse(restoresNothing())
+    }
+
+    @Test
+    fun `one readable row in any of the three arrays makes the file a backup`() {
+        assertFalse(restoresNothing(liveTasks = 1, skippedRows = 3))
+        assertFalse(restoresNothing(archivedIds = listOf("archived-0001"), skippedRows = 3))
+        assertFalse(restoresNothing(deletedIds = listOf("deleted-00001"), skippedRows = 3))
+    }
+
+    // Replace keeps this device's copy of a skipped task, and the kept copy wins over an archived or
+    // trashed row with its id. So that row never lands, and it doesn't make the file a backup.
+    @Test
+    fun `an archived or trashed row that names a skipped task does not count`() {
+        val skipped = setOf("twice-000001")
+        assertTrue(restoresNothing(archivedIds = listOf("twice-000001"), skippedIds = skipped, skippedRows = 1))
+        assertTrue(restoresNothing(deletedIds = listOf("twice-000001"), skippedIds = skipped, skippedRows = 1))
+        assertFalse(
+            restoresNothing(archivedIds = listOf("twice-000001", "other-000001"), skippedIds = skipped, skippedRows = 1),
+        )
+    }
+
+    // Replace refuses a file whose task rows are all skipped (spec §8.16). A skipped smart view is not
+    // a task row, so the two are counted apart.
+    @Test
+    fun `parse counts the task rows it skipped apart from smart views`() {
+        val raw = """{"version":"2.2.0","tasks":[{"id":"undecodable-000000001","title":42},"not an object"],
+            "archivedTasks":[{"id":"archived-000000000001","title":42}],
+            "deletedTasks":[{"id":"deleted-0000000000001","title":42}],
+            "smartViews":[{"id":"x"}]}"""
+
+        val parsed = Interchange.parse(raw)
+
+        assertEquals(4, parsed.skippedTaskRows)
+        assertEquals(5, parsed.skipped)
+    }
+
+    @Test
+    fun `a backup that skips no task row counts none`() {
+        val raw = """{"version":"2.2.0","tasks":[],"smartViews":[{"id":"x"}]}"""
+        assertEquals(0, Interchange.parse(raw).skippedTaskRows)
     }
 
     @Test

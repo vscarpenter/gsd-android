@@ -17,7 +17,19 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-data class BackupImport(val envelope: BackupEnvelope, val version: String, val skipped: Int)
+/**
+ * [skippedTaskIds] are the ids of `tasks` rows the backup lists but that didn't decode. A Replace must not read
+ * such a task as left out of the backup and delete it (spec §8.16). [skippedTaskRows] counts those rows across
+ * the three task arrays, with or without an id. [skipped] also counts smart views, so it can't say whether a
+ * file's task rows were all unreadable.
+ */
+data class BackupImport(
+    val envelope: BackupEnvelope,
+    val version: String,
+    val skipped: Int,
+    val skippedTaskIds: Set<String> = emptySet(),
+    val skippedTaskRows: Int = 0,
+)
 
 /**
  * The shared interchange format (P§2.1/§2.2, replacing spec §8.16): a
@@ -26,6 +38,12 @@ data class BackupImport(val envelope: BackupEnvelope, val version: String, val s
  */
 object Interchange {
     class TooLarge(message: String) : Exception(message)
+
+    /**
+     * The file isn't a GSD export this app can restore. It has no `tasks` array, or a Replace found rows in it
+     * and none it can import (spec §8.16).
+     */
+    class NotABackup(message: String) : Exception(message)
 
     /** 2.2.0 adds the top three pick, `focusDate` and `focusRank`, omitted when unset (spec-top-three.md §7). */
     const val ENVELOPE_VERSION = "2.2.0"
@@ -95,6 +113,10 @@ object Interchange {
         put("updatedAt", JsonPrimitive(iso(s.updatedAt)))
     }
 
+    /** The id of a row, read on its own so a row that doesn't decode can still be kept. */
+    private fun readableId(entry: JsonElement): String? =
+        ((entry as? JsonObject)?.get("id") as? JsonPrimitive)?.takeIf { it.isString }?.content
+
     /**
      * Lenient, version-tolerant import (P§2.2): 10 MB byte cap first, then the
      * count cap over all three task-bearing arrays, then per-record leniency —
@@ -103,15 +125,24 @@ object Interchange {
     fun parse(raw: String, limitBytes: Int = 10 * 1024 * 1024, limitTasks: Int = 10_000): BackupImport {
         if (raw.toByteArray(Charsets.UTF_8).size > limitBytes) throw TooLarge("Import exceeds size limit")
         val root = Json.parseToJsonElement(raw).jsonObject
-        val taskEntries = root["tasks"]?.jsonArray ?: JsonArray(emptyList())
+        // Replace deletes what the file doesn't list, so a file with no list must not read as an empty one
+        val taskEntries = root["tasks"] as? JsonArray ?: throw NotABackup("Import has no tasks array")
         val archivedEntries = root["archivedTasks"]?.jsonArray
         val deletedEntries = root["deletedTasks"]?.jsonArray
         val total = taskEntries.size + (archivedEntries?.size ?: 0) + (deletedEntries?.size ?: 0)
         if (total > limitTasks) throw TooLarge("Import exceeds $limitTasks tasks") // before decode work
 
         var skipped = 0
-        fun decodeTasks(entries: JsonArray): List<Task> = entries.mapNotNull {
-            importedTask(it) ?: run { skipped++; null }
+        var skippedTaskRows = 0
+        val skippedTaskIds = mutableSetOf<String>()
+        // A row that doesn't decode still names its task, in any of the three arrays
+        fun <T : Any> rows(entries: JsonArray, wrap: (Task, JsonElement) -> T): List<T> = entries.mapNotNull { entry ->
+            importedTask(entry)?.let { wrap(it, entry) } ?: run {
+                skipped++
+                skippedTaskRows++
+                readableId(entry)?.let { skippedTaskIds += it }
+                null
+            }
         }
         fun timestamp(element: JsonElement, key: String): Instant =
             (element as? JsonObject)?.get(key)?.jsonPrimitive?.contentOrNull
@@ -123,15 +154,9 @@ object Interchange {
         }
         return BackupImport(
             envelope = BackupEnvelope(
-                tasks = decodeTasks(taskEntries),
-                archivedTasks = archivedEntries?.mapNotNull { el ->
-                    importedTask(el)?.let { ArchivedTask(it, timestamp(el, "archivedAt")) }
-                        ?: run { skipped++; null }
-                },
-                deletedTasks = deletedEntries?.mapNotNull { el ->
-                    importedTask(el)?.let { DeletedTask(it, timestamp(el, "deletedAt")) }
-                        ?: run { skipped++; null }
-                },
+                tasks = rows(taskEntries) { task, _ -> task },
+                archivedTasks = archivedEntries?.let { rows(it) { task, el -> ArchivedTask(task, timestamp(el, "archivedAt")) } },
+                deletedTasks = deletedEntries?.let { rows(it) { task, el -> DeletedTask(task, timestamp(el, "deletedAt")) } },
                 smartViews = root["smartViews"]?.jsonArray?.mapNotNull { el ->
                     smartViewOrNull(el)?.takeIf { SmartViewLimits.violation(it) == null }
                         ?: run { skipped++; null }
@@ -142,6 +167,8 @@ object Interchange {
             ),
             version = version,
             skipped = skipped,
+            skippedTaskIds = skippedTaskIds,
+            skippedTaskRows = skippedTaskRows,
         )
     }
 
@@ -254,5 +281,39 @@ object MergePlan {
                 parentTaskId = task.parentTaskId?.let { idMap[it] ?: it },
             )
         }
+    }
+}
+
+/**
+ * Replace-mode import (spec §8.16): the existing tasks a Replace deletes are the ones the backup
+ * leaves out. A task the backup lists but the import skipped is not left out, so it stays. Treating
+ * it as left out deleted it here and, through the sync tombstone, on every other device.
+ */
+object ReplacePlan {
+    fun deletions(
+        existing: Collection<String>,
+        imported: Collection<String>,
+        skipped: Collection<String>,
+    ): Set<String> = existing.toSet() - imported.toSet() - skipped.toSet()
+
+    /**
+     * Whether a Replace would restore nothing from a file that lists task rows. Such a file isn't a backup
+     * this app can restore, such as another app's export, and Replace would still delete every task the file
+     * doesn't name. So the import is refused (spec §8.16).
+     *
+     * [liveTasks] counts the `tasks` rows that passed every check. An archived or trashed row counts unless
+     * the file also lists its id as a skipped row: Replace keeps this device's copy of that task, and the
+     * kept copy wins over the row. [skippedRows] counts the task rows that were skipped, in all three
+     * arrays. A file that lists no rows at all is a backup of nothing, which Replace still restores.
+     */
+    fun restoresNothing(
+        liveTasks: Int,
+        archivedIds: Collection<String>,
+        deletedIds: Collection<String>,
+        skippedIds: Set<String>,
+        skippedRows: Int,
+    ): Boolean {
+        val landing = liveTasks + archivedIds.count { it !in skippedIds } + deletedIds.count { it !in skippedIds }
+        return landing == 0 && skippedRows > 0
     }
 }
