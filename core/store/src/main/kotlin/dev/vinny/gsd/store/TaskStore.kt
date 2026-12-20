@@ -3,6 +3,7 @@ package dev.vinny.gsd.store
 import androidx.room.withTransaction
 import dev.vinny.gsd.model.RecurrenceEngine
 import dev.vinny.gsd.model.ReminderOffset
+import dev.vinny.gsd.model.ReplacePlan
 import dev.vinny.gsd.model.SavedPlacement
 import dev.vinny.gsd.model.Task
 import dev.vinny.gsd.model.TaskDuplicator
@@ -174,18 +175,22 @@ class TaskStore(private val db: GsdDatabase, private val clock: Clock) {
      * UPDATE enqueued per imported task, DELETE per existing id missing from
      * the import, table swapped in one transaction. A removed task's queued
      * writes go with it (spec §9.5).
+     *
+     * [skippedIds] are tasks the backup lists but the import skipped. They are not missing from
+     * the import, so an existing row stays exactly as it is and gets no queue row ([ReplacePlan]).
      */
-    suspend fun replaceAll(imported: List<Task>) {
+    suspend fun replaceAll(imported: List<Task>, skippedIds: Set<String>) {
         val now = clock.instant()
         val stamped = imported.map { TaskValidator.validate(it, now).copy(updatedAt = now).withOffset() }
         val importedIds = stamped.map { it.id }.toSet()
         db.withTransaction {
-            db.taskDao().all().filter { it.id !in importedIds }.forEach { row ->
+            val existingIds = db.taskDao().all().map { it.id }
+            ReplacePlan.deletions(existingIds, importedIds, skippedIds).forEach { id ->
                 // Replace leaves no tombstone, so a pull can put the task back as live, and then F4 doesn't drop a
                 // leftover write. It would keep reconcile from removing the task, then POST it back after the delete.
-                db.syncQueueDao().deleteForTask(row.id)
-                db.syncQueueDao().insert(SyncQueueEntity.tombstone(row.id, now))
-                db.taskDao().deleteById(row.id)
+                db.syncQueueDao().deleteForTask(id)
+                db.syncQueueDao().insert(SyncQueueEntity.tombstone(id, now))
+                db.taskDao().deleteById(id)
             }
             stamped.forEach { task ->
                 db.syncQueueDao().insert(SyncQueueEntity.forTask(SyncOp.UPDATE, task, now))

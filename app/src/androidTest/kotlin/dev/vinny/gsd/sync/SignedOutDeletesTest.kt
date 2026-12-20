@@ -181,7 +181,8 @@ class SignedOutDeletesTest {
     fun aReplaceImportMadeSignedOutDeletesNothingOnTheServerAfterTheNextSignIn() = runBlocking {
         val f = signedInFixture()
         signOutAndDrain(f)
-        TaskStore(db, clock).replaceAll(listOf(imported)) // signed out: queues a DELETE for synced-task
+        // signed out: queues a DELETE for synced-task
+        TaskStore(db, clock).replaceAll(listOf(imported), skippedIds = emptySet())
         assertTrue(queuedDeleteFor(synced.id), "the replace queued no delete, so the test proves nothing")
 
         signInAgain(f)
@@ -199,7 +200,7 @@ class SignedOutDeletesTest {
     fun aTaskReplacedAwaySignedOutComesBackAfterTheNextSignIn() = runBlocking {
         val f = signedInFixture()
         signOutAndDrain(f)
-        TaskStore(db, clock).replaceAll(listOf(imported))
+        TaskStore(db, clock).replaceAll(listOf(imported), skippedIds = emptySet())
         assertTrue(queuedDeleteFor(synced.id), "the replace queued no delete, so the test proves nothing")
 
         signInAgain(f)
@@ -261,7 +262,7 @@ class SignedOutDeletesTest {
             createdAt = Instant.EPOCH, updatedAt = Instant.EPOCH))
         store.setCompleted(archived.id, true)
         ArchiveStore(db, clock).archive(archived.id) // an archive's delete carries the task
-        store.replaceAll(listOf(kept)) // a Replace delete for replaced-away: no payload
+        store.replaceAll(listOf(kept), skippedIds = emptySet()) // a Replace delete for replaced-away: no payload
         assertTrue(queuedDeleteFor(synced.id) && queuedDeleteFor(replacedAway.id) && queuedDeleteFor(archived.id))
 
         f.coordinator.confirmOwner(AuthResult(healthyToken, AuthRecord("user-1")), eraseLocalFirst = false)
