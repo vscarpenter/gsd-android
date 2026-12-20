@@ -8,7 +8,7 @@
 - **What's New:** `core/model/src/main/resources/whats-new.json` is a byte-identical copy of the web
   authority at `gsd-taskmanager` `chore/release-15.4.0`. It adds Android 1.0.1, Apple 4.1.0, and web 15.4.0.
 - **Play copy:** `docs/play/listing.md` has the 1.0.1 release notes, at 405 characters.
-- **Next:** the owner's review, then the push and the PR. Merge #128 first: the notes name its sign-out fix.
+- **Next:** the owner's review of #132. Merge #128 first: the notes name its sign-out fix.
   After the merge, build the release bundle and upload it to Play. No bundle was built here.
 - **Assumption:** #128 ships in 1.0.1. If it stays out, the "A sign-out sticks" line comes out of the notes
   in both files.
