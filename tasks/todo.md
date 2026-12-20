@@ -1,5 +1,18 @@
 # GSD Android — progress
 
+## Resuming From Here (2026-12-20): 1.0.1 release prep
+
+- **Branch:** `release/android-1.0.1`, off `main` at `c5af89d`. Standard tier: the version, the notes copy,
+  the README, and the Play release notes.
+- **Version:** 1.0.1 (versionCode 19). It's a patch bump, since every change since 1.0.0 is a fix.
+- **What's New:** `core/model/src/main/resources/whats-new.json` is a byte-identical copy of the web
+  authority at `gsd-taskmanager` `chore/release-15.4.0`. It adds Android 1.0.1, Apple 4.1.0, and web 15.4.0.
+- **Play copy:** `docs/play/listing.md` has the 1.0.1 release notes, at 405 characters.
+- **Next:** the owner's review of #132. Merge #128 first: the notes name its sign-out fix.
+  After the merge, build the release bundle and upload it to Play. No bundle was built here.
+- **Assumption:** #128 ships in 1.0.1. If it stays out, the "A sign-out sticks" line comes out of the notes
+  in both files.
+
 ## Resuming From Here (2026-12-14, evening): launch posts scheduled, site and Data safety confirmed
 
 - **Launch posts:** all seven are scheduled in Buffer for @GSDTaskManager, with the copy from

@@ -34,9 +34,9 @@ exact alarm access.
 Add the Today's Focus widget to your home screen, capture a task from a launcher shortcut,
 or drag tasks between quadrants on a tablet.
 
-## 1.0.0 release notes (en-US)
+## 1.0.1 release notes (en-US)
 
-This is the first public release of GSD for Android. If you tested 0.12.0, the app looks and works the same.
+This update fixes bugs. Save keeps a tag or subtask you typed but didn't add, and closing the editor asks before it discards one. Replace keeps a task your backup lists but GSD can't read, and refuses a file with nothing to import. A change that failed to sync is retried, a permission error no longer signs you out, and a sign-out sticks. Erase all data checks your session before it erases synced tasks.
 
 ## Screenshot shot-list
 Phone (min 2, target 6): 1) Matrix with a few tasks per quadrant (light), 2) capture bar mid-type

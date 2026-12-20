@@ -56,7 +56,9 @@ Requires JDK 17 or newer. Gradle provisions its own toolchain.
 
 ## Status
 
-GSD 1.0.0 (versionCode 18) is [on Google Play](https://play.google.com/store/apps/details?id=dev.vinny.gsd). It went live on the production track on 2026-12-12. It has the same features as 0.12.0: today's top three, Weekly sweep, per-task reminder offsets, and safer sync writes. Its Google Play copy is in [`docs/play/listing.md`](docs/play/listing.md).
+GSD 1.0.0 (versionCode 18) is [on Google Play](https://play.google.com/store/apps/details?id=dev.vinny.gsd). It went live on the production track on 2026-12-12. It has the same features as 0.12.0: today's top three, Weekly sweep, per-task reminder offsets, and safer sync writes.
+
+The 1.0.1 release candidate (versionCode 19) is a bug-fix build. It fixes lost tags and subtasks in the editor, two Replace import bugs, sync retries, and three sign-in and sign-out bugs. Its Google Play copy is in [`docs/play/listing.md`](docs/play/listing.md).
 
 Feature-complete through the spec's eight-phase roadmap, tagged `v0.1.0-phase1` through `v0.7.0-phase7`. The August 2026 cross-platform parity catch-up — backup envelope 2.1.0, a 30-day trash, the shared 40-case capture-parser corpus, and anonymous opt-in feedback — landed 2026-08-29, with fixtures kept byte-identical to the sibling web and iOS repos. A second parity round landed 2026-09-06 on `feat/parity-2026-09`: per-quadrant completion rings and day-based deadline badges on the Dashboard, a Browse-wide task search with a shared list ordering, first-frame skeletons on the Matrix, Dashboard, and smart-view lists, off-list reminder offsets rendered instead of snapped, bounded smart-view import/export, and the sibling security hardening — fail-closed remote listings, a malformed-version push guard, three-verdict remote-absence reconciliation, and route-first account deletion with surfaced outcomes.
 
