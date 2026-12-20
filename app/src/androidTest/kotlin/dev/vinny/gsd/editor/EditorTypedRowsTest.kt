@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.vinny.gsd.ComposeDatabaseRule
 import dev.vinny.gsd.store.NotificationSettingsStore
 import dev.vinny.gsd.store.TaskStore
@@ -17,12 +18,14 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
+import org.junit.runner.RunWith
 import kotlin.test.assertEquals
 
 /**
  * A subtask or tag typed into its input and never added was lost at Save (spec §8.3). The rule is
  * pinned in the JVM suite (`TypedRowsTest`). These pin the path from the sheet's inputs to the store.
  */
+@RunWith(AndroidJUnit4::class)
 class EditorTypedRowsTest {
     private val database = ComposeDatabaseRule()
     private val rule = createComposeRule()
