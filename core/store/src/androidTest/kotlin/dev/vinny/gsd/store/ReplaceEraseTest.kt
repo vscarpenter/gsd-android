@@ -38,10 +38,13 @@ class ReplaceEraseTest {
     fun replaceAllSwapsTableAndEnqueuesDeletesForMissing() = runTest {
         store.add(draft("keep-me-000000000000", "kept"))
         store.add(draft("drop-me-000000000000", "dropped"))
-        store.replaceAll(listOf(
-            draft("keep-me-000000000000", "kept v2"),
-            draft("brand-new-0000000000", "new"),
-        ))
+        store.replaceAll(
+            listOf(
+                draft("keep-me-000000000000", "kept v2"),
+                draft("brand-new-0000000000", "new"),
+            ),
+            skippedIds = emptySet(),
+        )
         val titles = store.observeTasks().first().map { it.title }.sorted()
         assertEquals(listOf("kept v2", "new"), titles)
         val ops = db.syncQueueDao().pending()
@@ -60,7 +63,7 @@ class ReplaceEraseTest {
         val dropped = store.add(draft("drop-me-000000000000", "dropped"))
         store.change(dropped.id) { it.copy(title = "edited") } // an update beside the add's create
 
-        store.replaceAll(listOf(draft("keep-me-000000000000", "kept v2")))
+        store.replaceAll(listOf(draft("keep-me-000000000000", "kept v2")), skippedIds = emptySet())
 
         val rows = db.syncQueueDao().pending() + db.syncQueueDao().failed()
         assertEquals(listOf(SyncOp.DELETE), rows.filter { it.taskId == dropped.id }.map { it.operation })
