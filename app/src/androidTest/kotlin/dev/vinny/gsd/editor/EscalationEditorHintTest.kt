@@ -1,6 +1,7 @@
 package dev.vinny.gsd.editor
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -33,7 +34,10 @@ class EscalationEditorHintTest {
     private fun editor(draft: Task, window: Int?) = rule.setContent {
         GsdTheme {
             CompositionLocalProvider(LocalEscalationWindow provides window) {
-                EditorContent(draft = draft, canSave = true, onEdit = {}, onSave = {}, allTasks = emptyList(), defaultReminder = 15)
+                EditorContent(
+                    draft = draft, canSave = true, onEdit = {}, typed = remember { TypedRows() }, onSave = {},
+                    allTasks = emptyList(), defaultReminder = 15,
+                )
             }
         }
     }
