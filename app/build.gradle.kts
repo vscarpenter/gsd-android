@@ -1,4 +1,5 @@
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     alias(libs.plugins.android.application)
@@ -27,6 +28,9 @@ android {
         versionCode = 18
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true // Robolectric reads the merged manifest and resources
     }
     buildFeatures {
         compose = true
@@ -81,10 +85,30 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.kotlin.test)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.androidx.test.ext.junit)
+}
+
+// The JVM gate also runs each instrumented test that declares the AndroidJUnit4 runner. Robolectric backs that
+// runner on the JVM. A file with no tests is a shared helper. The unit-test compile reads both from
+// src/androidTest, so each test has one copy.
+val jvmHostedTests = fileTree("src/androidTest/kotlin") {
+    include { element ->
+        element.isDirectory ||
+            element.file.readText().let { "@RunWith(AndroidJUnit4::class)" in it || "@Test" !in it }
+    }
+    // These four declare the runner but need a device: the Android Keystore, or the running GsdApp.
+    exclude(
+        "**/KeystoreTokenStoreTest.kt", "**/NotificationsTest.kt", "**/ShareActivityTest.kt", "**/SystemBarsTest.kt",
+    )
+}
+tasks.withType<KotlinCompile>().matching { it.name.endsWith("UnitTestKotlin") }.configureEach {
+    source(jvmHostedTests)
 }

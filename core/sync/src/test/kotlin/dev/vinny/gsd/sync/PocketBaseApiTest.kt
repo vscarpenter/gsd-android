@@ -11,6 +11,7 @@ import org.junit.Before
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -175,14 +176,17 @@ class PocketBaseApiTest {
     @Test
     fun `confirmIdentity is unauthorized when the server treats the session as a guest`(): Unit = runBlocking {
         server.enqueue(MockResponse().setResponseCode(401))
-        assertFailsWith<PocketBaseApi.Unauthorized> { api.confirmIdentity("user-1") }
+        assertTrue(assertFailsWith<PocketBaseApi.Unauthorized> { api.confirmIdentity("user-1") }.endsSession)
     }
 
-    /** A 403 is a dead session too, so the resurrect step stops the run on it, as iOS #97 does (AND-RESURRECT-2). */
+    /**
+     * A 403 confirms nothing either, so the resurrect step stops the run on it, as iOS #97 does (AND-RESURRECT-2).
+     * It doesn't end the session: only a 401 is the server refusing this token (spec §10.3).
+     */
     @Test
     fun `confirmIdentity is unauthorized when the server forbids the session`(): Unit = runBlocking {
         server.enqueue(MockResponse().setResponseCode(403))
-        assertFailsWith<PocketBaseApi.Unauthorized> { api.confirmIdentity("user-1") }
+        assertFalse(assertFailsWith<PocketBaseApi.Unauthorized> { api.confirmIdentity("user-1") }.endsSession)
     }
 
     @Test

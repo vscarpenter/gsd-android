@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.vinny.gsd.ComposeDatabaseRule
 import dev.vinny.gsd.model.Task
 import dev.vinny.gsd.store.GsdDatabase
@@ -29,6 +30,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
+import org.junit.runner.RunWith
 import kotlin.test.assertEquals
 
 /** Keeps what the engine pushes. Nothing is listed, so the pull is a no-op and the push creates the record. */
@@ -57,6 +59,7 @@ private class ReminderRecordingRemote : SyncRemote {
  * off one task's reminder: its first row wrote a null offset, which fired the default here and reached the
  * server as 0. None now writes `notificationEnabled = false` and keeps the number, and both sync.
  */
+@RunWith(AndroidJUnit4::class)
 class ReminderNoneSyncTest {
     private val database = ComposeDatabaseRule()
     private val rule = createComposeRule()

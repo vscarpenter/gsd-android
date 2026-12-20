@@ -84,8 +84,8 @@ class SyncEngine(
         try {
             val owner = ownerId() ?: throw NotSignedIn()
             val pullOutcome = pull(owner)
-            pulled = pullOutcome.first
-            conflicts = pullOutcome.second
+            pulled = pullOutcome.pulled
+            conflicts = pullOutcome.conflicts
             pulled += resurrectOnSightOrReport(owner)
 
             val pushOutcome = push(owner)
@@ -93,10 +93,18 @@ class SyncEngine(
             pushFailures = pushOutcome.second
 
             reconcileDeletions(owner)
+            // The one-time full pull is spent only by a run that finished. A refused token lists as an empty
+            // account, and that run can't get this far: with rows to repair, reconcile asks the server who the
+            // token belongs to and stops. Stamped at the end of the pull, a guest's empty listing spent it.
+            if (pullOutcome.stampsContract) {
+                fence(owner)
+                local.savePullContractVersion(PULL_CONTRACT_VERSION)
+            }
         } catch (failure: Exception) {
             error = failure.message ?: failure.javaClass.simpleName
-            // A token the server rejects is a dead session, however long before it expires (review S1)
-            notSignedIn = failure is NotSignedIn || failure is PocketBaseApi.Unauthorized
+            // A token the server rejects is a dead session, however long before it expires (review S1).
+            // That's a 401. A 403 ends the run and keeps the session (spec §10.3).
+            notSignedIn = failure is NotSignedIn || (failure as? PocketBaseApi.Unauthorized)?.endsSession == true
         }
         val failedCount = local.failedQueue().size
         val status = when {
@@ -130,7 +138,7 @@ class SyncEngine(
         if (ownerId() != owner) throw StaleSyncSession()
     }
 
-    private suspend fun pull(owner: String): Pair<Int, Int> {
+    private suspend fun pull(owner: String): PullOutcome {
         var pulled = 0
         var conflicts = 0
         var maxApplied: Instant? = null
@@ -178,9 +186,11 @@ class SyncEngine(
             // A backfill never moves the cursor back
             if (!backfill || stored == null || next > stored) local.saveCursor(next)
         }
-        if (stored == null || backfill) local.savePullContractVersion(PULL_CONTRACT_VERSION)
-        return pulled to conflicts
+        return PullOutcome(pulled, conflicts, stampsContract = stored == null || backfill)
     }
+
+    /** What a pull did, and whether the run owes the contract stamp once it finishes. */
+    private class PullOutcome(val pulled: Int, val conflicts: Int, val stampsContract: Boolean)
 
     /**
      * Deletes made while signed out were dropped at sign-in and their ids remembered (spec §8.21). The
@@ -402,7 +412,7 @@ class SyncEngine(
             } catch (ended: StaleSyncSession) {
                 throw ended // a session that ended charges no row; runSync reports the error
             } catch (refused: PocketBaseApi.Unauthorized) {
-                throw refused // a dead session ends the push and charges no row; runSync reports notSignedIn
+                throw refused // a 401 or a 403 ends the push and charges no row; runSync reports which it was
             } catch (failure: Exception) {
                 val newCount = item.retryCount + 1
                 val nowFailed = newCount >= 5

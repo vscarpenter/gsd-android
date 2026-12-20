@@ -1,5 +1,6 @@
 package dev.vinny.gsd.editor
 
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.vinny.gsd.model.Recurrence
 import dev.vinny.gsd.model.Subtask
 import dev.vinny.gsd.model.Task
@@ -26,10 +28,12 @@ import dev.vinny.gsd.theme.GsdTheme
 import java.time.Instant
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
+@RunWith(AndroidJUnit4::class)
 class TaskEditorDepthTest {
     @get:Rule
     val rule = createComposeRule()
@@ -44,7 +48,10 @@ class TaskEditorDepthTest {
     private fun editor(draft: Task, allTasks: List<Task> = emptyList(), onEdit: ((Task) -> Task) -> Unit) {
         rule.setContent {
             GsdTheme {
-                EditorContent(draft = draft, canSave = true, onEdit = onEdit, onSave = {}, defaultReminder = 15, allTasks = allTasks)
+                EditorContent(
+                    draft = draft, canSave = true, onEdit = onEdit, typed = remember { TypedRows() }, onSave = {},
+                    defaultReminder = 15, allTasks = allTasks,
+                )
             }
         }
     }

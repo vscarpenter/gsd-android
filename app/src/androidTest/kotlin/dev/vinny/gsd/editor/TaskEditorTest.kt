@@ -1,17 +1,21 @@
 package dev.vinny.gsd.editor
 
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.vinny.gsd.model.Task
 import dev.vinny.gsd.theme.GsdTheme
 import java.time.Instant
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
 import kotlin.test.assertEquals
 
+@RunWith(AndroidJUnit4::class)
 class TaskEditorTest {
     @get:Rule
     val rule = createComposeRule()
@@ -27,7 +31,12 @@ class TaskEditorTest {
     @Test
     fun saveDisabledWhileTitleEmpty() {
         rule.setContent {
-            GsdTheme { EditorContent(draft = draft(title = ""), canSave = false, onEdit = {}, onSave = {}, defaultReminder = 15) }
+            GsdTheme {
+                EditorContent(
+                    draft = draft(title = ""), canSave = false, onEdit = {}, typed = remember { TypedRows() },
+                    onSave = {}, defaultReminder = 15,
+                )
+            }
         }
         rule.onNodeWithText("Save").assertIsNotEnabled()
     }
@@ -38,7 +47,10 @@ class TaskEditorTest {
         var edited: Task? = null
         rule.setContent {
             GsdTheme {
-                EditorContent(draft = base, canSave = true, onEdit = { edited = it(base) }, onSave = {}, defaultReminder = 15)
+                EditorContent(
+                    draft = base, canSave = true, onEdit = { edited = it(base) }, typed = remember { TypedRows() },
+                    onSave = {}, defaultReminder = 15,
+                )
             }
         }
         rule.onNodeWithText("Do First").performClick()
@@ -54,6 +66,7 @@ class TaskEditorTest {
                     draft = draft(description = "see https://example.com/spec"),
                     canSave = true,
                     onEdit = {},
+                    typed = remember { TypedRows() },
                     onSave = {}, defaultReminder = 15,
                 )
             }
@@ -69,6 +82,7 @@ class TaskEditorTest {
                     draft = draft().copy(tags = listOf("work")),
                     canSave = true,
                     onEdit = {},
+                    typed = remember { TypedRows() },
                     onSave = {}, defaultReminder = 15,
                 )
             }

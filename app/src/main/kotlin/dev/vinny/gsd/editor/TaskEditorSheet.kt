@@ -63,7 +63,6 @@ import dev.vinny.gsd.model.Quadrant
 import dev.vinny.gsd.model.ReminderSettings
 import dev.vinny.gsd.model.Task
 import dev.vinny.gsd.model.TaskValidationError
-import dev.vinny.gsd.model.TaskValidator
 import dev.vinny.gsd.notifications.rememberReminderPermissionAsk
 import dev.vinny.gsd.store.NotificationSettingsStore
 import dev.vinny.gsd.theme.GsdShapes
@@ -141,6 +140,7 @@ fun TaskEditorSheet(
                 // The first due date with a reminder is the moment to ask for notifications (§11.2)
                 if (before != null && after != null) askForReminders(before, after)
             },
+            typed = viewModel.typed,
             onSave = {
                 viewModel.save(
                     onDone = onDismiss,
@@ -189,6 +189,7 @@ fun EditorContent(
     draft: Task,
     canSave: Boolean,
     onEdit: ((Task) -> Task) -> Unit,
+    typed: TypedRows,
     onSave: () -> Unit,
     defaultReminder: Int,
     modifier: Modifier = Modifier,
@@ -215,7 +216,7 @@ fun EditorContent(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            EditorSections(draft, onEdit, allTasks, defaultReminder)
+            EditorSections(draft, onEdit, typed, allTasks, defaultReminder)
         }
     }
 }
@@ -262,7 +263,13 @@ private fun EditorHeader(isNew: Boolean, canSave: Boolean, onSave: () -> Unit, o
 
 /** The editable sections, in spec §8.3 order. */
 @Composable
-private fun EditorSections(draft: Task, onEdit: ((Task) -> Task) -> Unit, allTasks: List<Task>, defaultReminder: Int) {
+private fun EditorSections(
+    draft: Task,
+    onEdit: ((Task) -> Task) -> Unit,
+    typed: TypedRows,
+    allTasks: List<Task>,
+    defaultReminder: Int,
+) {
     val gsd = LocalGsdColors.current
     SectionLabel(R.string.editor_section_title)
     val titleHint = stringResource(R.string.editor_title_hint)
@@ -293,7 +300,7 @@ private fun EditorSections(draft: Task, onEdit: ((Task) -> Task) -> Unit, allTas
     }
 
     SectionLabel(R.string.editor_section_tags)
-    TagsEditor(draft, onEdit)
+    TagsEditor(draft, typed, onEdit)
 
     SectionLabel(R.string.editor_section_notes)
     val notesHint = stringResource(R.string.editor_notes_hint)
@@ -331,7 +338,7 @@ private fun EditorSections(draft: Task, onEdit: ((Task) -> Task) -> Unit, allTas
     RepeatSection(draft, onEdit)
 
     SectionLabel(R.string.editor_section_subtasks)
-    SubtasksSection(draft, onEdit)
+    SubtasksSection(draft, typed, onEdit)
 
     SectionLabel(R.string.editor_section_estimate)
     EstimateSection(draft, onEdit)
@@ -392,13 +399,12 @@ private fun QuadrantPicker(draft: Task, onEdit: ((Task) -> Task) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TagsEditor(draft: Task, onEdit: ((Task) -> Task) -> Unit) {
+private fun TagsEditor(draft: Task, typed: TypedRows, onEdit: ((Task) -> Task) -> Unit) {
     val gsd = LocalGsdColors.current
-    var pending by remember { mutableStateOf("") }
     fun commit() {
-        val normalized = TaskValidator.normalizeTags(draft.tags + pending)
-        onEdit { it.copy(tags = normalized) }
-        pending = ""
+        val text = typed.tag
+        onEdit { it.withTag(text) }
+        typed.tag = ""
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (draft.tags.isNotEmpty()) {
@@ -434,13 +440,13 @@ private fun TagsEditor(draft: Task, onEdit: ((Task) -> Task) -> Unit) {
             ) {
                 val hint = stringResource(R.string.editor_tag_hint)
                 BasicTextField(
-                    value = pending,
+                    value = typed.tag,
                     onValueChange = { new ->
                         if (new.endsWith(",")) {
-                            pending = new.dropLast(1)
+                            typed.tag = new.dropLast(1)
                             commit()
                         } else {
-                            pending = new.take(MAX_TAG_LENGTH)
+                            typed.tag = new.take(MAX_TAG_LENGTH)
                         }
                     },
                     textStyle = GsdType.subhead.copy(color = gsd.ink),
@@ -449,7 +455,7 @@ private fun TagsEditor(draft: Task, onEdit: ((Task) -> Task) -> Unit) {
                     keyboardActions = KeyboardActions(onDone = { commit() }),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("editor_tag_input"),
-                    decorationBox = { inner -> HintedField(hint, pending.isEmpty(), GsdType.subhead, inner) },
+                    decorationBox = { inner -> HintedField(hint, typed.tag.isEmpty(), GsdType.subhead, inner) },
                 )
             }
         }

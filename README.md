@@ -42,8 +42,8 @@ Requires JDK 17 or newer. Gradle provisions its own toolchain.
 
 ```bash
 ./gradlew :core:model:test        # the fast gate: pure-logic tests, sub-second
-./gradlew testDebugUnitTest       # all JVM suites (model, sync, app)
-./gradlew connectedAndroidTest    # Room + Compose tests, needs an emulator
+./gradlew testDebugUnitTest       # JVM suites, with the store, view-model, and editor tests under Robolectric
+./gradlew connectedAndroidTest    # every instrumented test, needs an emulator
 ./gradlew :app:installDebug       # run it
 ```
 

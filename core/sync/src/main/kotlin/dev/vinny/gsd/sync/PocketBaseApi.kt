@@ -55,7 +55,14 @@ class PocketBaseApi(
 ) : SyncRemote, AccountRemote {
     class RateLimited : Exception("HTTP 429")
     class VersionConflict : Exception("HTTP 412")
-    class Unauthorized(code: Int) : Exception("HTTP $code")
+    /**
+     * A 401 or a 403. Either stops a run. Only a 401 is the server refusing this token, so only a 401 ends
+     * the session ([endsSession]). PocketBase answers a refused token with 401. A 403 more likely comes from
+     * something in front of the server and says nothing about the session (spec §10.3, web `isSessionRefusal`).
+     */
+    class Unauthorized(val code: Int) : Exception("HTTP $code") {
+        val endsSession: Boolean get() = code == 401
+    }
     class HttpError(val code: Int, body: String) : Exception("HTTP $code: ${body.take(200)}")
 
     private val jsonType = "application/json".toMediaType()

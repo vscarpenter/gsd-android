@@ -57,12 +57,10 @@ import dev.vinny.gsd.R
 import dev.vinny.gsd.model.DependencyGraph
 import dev.vinny.gsd.model.DuePreset
 import dev.vinny.gsd.model.DueTime
-import dev.vinny.gsd.model.NanoId
 import dev.vinny.gsd.model.Recurrence
 import dev.vinny.gsd.model.ReminderLabel
 import dev.vinny.gsd.model.ReminderOffset
 import dev.vinny.gsd.model.ReminderOptions
-import dev.vinny.gsd.model.Subtask
 import dev.vinny.gsd.model.Task
 import dev.vinny.gsd.model.TimeTracking
 import dev.vinny.gsd.theme.GsdShapes
@@ -273,7 +271,7 @@ internal fun RepeatSection(draft: Task, onEdit: ((Task) -> Task) -> Unit) {
 /** The §7.2 limits the editor enforces as the user types, so no field fails only at Save (finding 30). */
 internal const val MAX_TAGS = 20
 internal const val MAX_TAG_LENGTH = 30
-private const val MAX_SUBTASKS = 50
+internal const val MAX_SUBTASKS = 50
 private const val MAX_SUBTASK_LENGTH = 100
 private const val MAX_ESTIMATE_DIGITS = 5 // 10,080 minutes, one week
 
@@ -286,9 +284,8 @@ internal fun Modifier.editorField(fill: Color): Modifier = this
     .padding(horizontal = 12.dp)
 
 @Composable
-internal fun SubtasksSection(draft: Task, onEdit: ((Task) -> Task) -> Unit) {
+internal fun SubtasksSection(draft: Task, typed: TypedRows, onEdit: ((Task) -> Task) -> Unit) {
     val gsd = LocalGsdColors.current
-    var pending by remember { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         draft.subtasks.forEach { subtask ->
             // The row is one checkbox with its state; a borderless disc had neither (finding 30)
@@ -336,22 +333,19 @@ internal fun SubtasksSection(draft: Task, onEdit: ((Task) -> Task) -> Unit) {
             Box(modifier = Modifier.editorField(gsd.sunken), contentAlignment = Alignment.CenterStart) {
                 val hint = stringResource(R.string.subtask_add_hint)
                 BasicTextField(
-                    value = pending,
+                    value = typed.subtask,
                     onValueChange = { new ->
                         if (new.endsWith(",") || new.endsWith("\n")) {
-                            val title = new.dropLast(1).trim()
-                            if (title.isNotEmpty()) {
-                                onEdit { it.copy(subtasks = it.subtasks + Subtask(NanoId.generate(), title)) }
-                            }
-                            pending = ""
+                            onEdit { it.withSubtask(new.dropLast(1)) }
+                            typed.subtask = ""
                         } else {
-                            pending = new.take(MAX_SUBTASK_LENGTH)
+                            typed.subtask = new.take(MAX_SUBTASK_LENGTH)
                         }
                     },
                     textStyle = GsdType.subhead.copy(color = gsd.ink),
                     cursorBrush = gsd.cursor,
                     modifier = Modifier.fillMaxWidth().testTag("subtask_input"),
-                    decorationBox = { inner -> HintedField(hint, pending.isEmpty(), GsdType.subhead, inner) },
+                    decorationBox = { inner -> HintedField(hint, typed.subtask.isEmpty(), GsdType.subhead, inner) },
                 )
             }
         }
