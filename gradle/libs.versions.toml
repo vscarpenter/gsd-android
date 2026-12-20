@@ -1,6 +1,8 @@
 [versions]
 agp = "9.5.3"
-kotlin = "2.5.0"
+# CodeQL 2.27.7 analyzes Kotlin below 2.4.30. Kotlin 2.5.0 failed the Analyze (java-kotlin) check on main.
+# Dependabot pull requests don't run that check. Raise this only after a CodeQL release supports the newer version.
+kotlin = "2.4.21"
 ksp = "2.3.15"
 coroutines = "1.11.0"
 serialization = "1.13.0"
