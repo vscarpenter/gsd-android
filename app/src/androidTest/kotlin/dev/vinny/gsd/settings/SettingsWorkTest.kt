@@ -29,6 +29,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 
 /**
  * Review findings 39 and 40: export and import report every outcome, an export truncates what it
@@ -84,6 +85,21 @@ class SettingsWorkTest {
         importBackup(ImportApplier(db, store, clock), messages, context, missing, ImportMode.MERGE)
 
         assertEquals(context.getString(R.string.import_failed), nextMessage())
+    }
+
+    /**
+     * A Replace of a file whose task rows are all skipped is refused, and it says the file can't be read. It
+     * used to report "Imported 0" after deleting every task the file didn't name (spec §8.16).
+     */
+    @Test
+    fun aReplaceOfAFileWithNoReadableRowSaysItCannotReadIt(): Unit = runBlocking {
+        store.add(task("kept-000001", "kept"))
+        val otherApp = fileWith("other-app.json", """{"tasks":[{"id":"x","title":42},{"name":"not a task"}]}""")
+
+        importBackup(ImportApplier(db, store, clock), messages, context, otherApp, ImportMode.REPLACE)
+
+        assertEquals(context.getString(R.string.import_failed), nextMessage())
+        assertNotNull(store.get("kept-000001"))
     }
 
     @Test
