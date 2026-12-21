@@ -1,5 +1,25 @@
 # GSD Android — progress
 
+## Resuming From Here (2026-12-20, afternoon): 1.0.1 checked on Linux, the upload moves to the Mac
+
+- **State:** 1.0.1 (versionCode 19) is on `main` at `255e051`. #128 and #132 merged, and so did the web release
+  PR (gsd-task-manager #831). 1.0.1 is not in the Play Console.
+- **Blocker here:** this Linux machine has no upload keystore and no `keystore.properties`, so its release bundle
+  is unsigned. It also has no emulator. The signed build and the upload run on the Mac.
+- **Next:** on the Mac, follow `docs/play/release-1.0.1-upload.md`. It lists the steps, the checks, and where to
+  stop for the owner.
+- **Gates on `255e051`, on Linux:** `./gradlew testDebugUnitTest :app:lintRelease :app:bundleRelease` passed.
+  JVM `:core:model` 275, `:core:sync` 282, `:core:store` 108, `:app` 243, 0 failures. The store and app counts
+  now include the instrumented tests that #131 runs under Robolectric. Release lint has 0 errors and 40 warnings.
+- **Unsigned bundle, not for upload:** 7,837,143 bytes, with no signature entries. Its merged manifest reads
+  versionCode 19 and versionName 1.0.1.
+- **What's New:** the copy here matches gsd-task-manager `main` byte for byte (md5 `a7795307`).
+- **CI:** Android CI and CodeQL are green on `255e051`. The CodeQL failure from the 2026-12-12 blocks is gone.
+- **Open for the owner:** which track 1.0.1 goes to first. 1.0.0 went to Alpha, then to Production. The handoff
+  recommends the same path and asks before the Console step.
+- **Not verified:** the connected suite on this commit, any install of 1.0.1, and the Console's current state.
+  This session did not open the Play Console.
+
 ## Resuming From Here (2026-12-20): 1.0.1 release prep
 
 - **Branch:** `release/android-1.0.1`, off `main` at `c5af89d`. Standard tier: the version, the notes copy,
