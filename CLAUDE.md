@@ -8,3 +8,4 @@ Native Android GSD Task Manager (Kotlin + Jetpack Compose).
 - Modules: `:core:model` (pure JVM — keep it Android-free), `:core:store` (Room), `:core:sync` (PocketBase), `:app`.
 - Fast gate: `./gradlew :core:model:test` — keep it sub-second.
 - JVM gate: `./gradlew testDebugUnitTest` also runs instrumented tests under Robolectric, from where they live. `:core:store` runs every test under `src/androidTest`. `:app` runs each test under `src/androidTest` that declares `@RunWith(AndroidJUnit4::class)`, except the four that `app/build.gradle.kts` lists. Every other `:app` instrumented test runs only on a device (`connectedAndroidTest`).
+- Verify: run the `verify` skill (`.claude/skills/verify/SKILL.md`) before committing a behavior change. It pins the emulator so nothing installs on a physical phone.
