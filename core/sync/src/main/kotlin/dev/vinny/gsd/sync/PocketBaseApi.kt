@@ -196,6 +196,11 @@ class PocketBaseApi(
         execute(request("/api/gsd/account").delete().build())
     }
 
+    /** `DELETE /api/gsd/sessions`: ends every session for this account, this one included. */
+    suspend fun revokeSessions() {
+        execute(request("/api/gsd/sessions").delete().build())
+    }
+
     override suspend fun deleteUser(userId: String) {
         execute(request("/api/collections/users/records/$userId").delete().build())
     }
