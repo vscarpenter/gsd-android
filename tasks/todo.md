@@ -1,5 +1,32 @@
 # GSD Android — progress
 
+## Resuming From Here (2026-12-29): 1.0.1 is submitted for the Alpha track
+
+- **Sent:** the owner approved the Alpha track and the send in chat. The Chrome session submitted one change at
+  11:55 CST: Closed testing, Alpha, 19 (1.0.1), Start full rollout. Google's quick checks
+  passed, and at 12:12 CST the track read "Release 19 (1.0.1) in review". Managed publishing is off, so
+  approval publishes it to Alpha with no second step. Production still holds 18 (1.0.0).
+- **Next:** (1) Once Alpha serves 1.0.1, the owner installs it and checks it. (2) Promoting it to Production is
+  its own step and needs its own yes. (3) `docs/play/release-1.0.1-upload.md` stays until then, and the Play
+  line in the workspace `CLAUDE.md` changes when Production does.
+- **Built from:** `main` at `4f69a3e`. Everything since `255e051` is docs, a Claude skill, a test library, and a
+  build tool, so no app code changed after the runbook was written.
+- **Gates on `4f69a3e`, forced to rerun:** JVM `:core:model` 288, `:core:sync` 282, `:core:store` 108, `:app` 243,
+  921 in all. `connectedAndroidTest` on the `gsd-release` emulator (Android 16): `:app` 349, `:core:store` 108.
+  0 failures. Release lint has 0 errors and 40 warnings. The 2026-12-20 block's `:core:model` 275 was a
+  miscount.
+- **Bundle:** `build/play-release/1.0.1/gsd-1.0.1-versionCode19.aab`, 7,887,687 bytes, SHA-256
+  `7ed6fcfab5fac7a9bf8580dbdfd3ce339c3dc0ecef910d281cb0c81e062181fc`. Bundletool validates it, the certificate
+  is the recorded upload key (`7d88b21d`), and native libraries have 16 KB load segments. The dex holds
+  `https://api.vinny.io` and no `10.0.2.2`. `whats-new.json` has md5 `a7795307`.
+- **Smoke, 1.0.0 upgraded to 1.0.1 on the emulator:** both tasks survived, onboarding stayed away, and no
+  update cue showed. About reads "Version 1.0.1 (build 19)", and What's new lists 1.0.1 above 1.0.0. Save kept
+  a typed tag. Cancel asked before it discarded a typed subtask. No crash in logcat or the crash buffer.
+- **Console walk:** Alpha held 18 (1.0.0), and nothing else was waiting to publish. The Console read the bundle
+  as 19 (1.0.1), API 31+, target SDK 36, and moved 18 to Not included. The one warning was the native debug
+  symbols advisory. Device coverage is 5,846 phones and 4,226 tablets, with 0 lost.
+- **Not checked:** signed-in sync on 1.0.1, and the pre-launch report, which only the owner login can read.
+
 ## Resuming From Here (2026-12-20, afternoon): 1.0.1 checked on Linux, the upload moves to the Mac
 
 - **State:** 1.0.1 (versionCode 19) is on `main` at `255e051`. #128 and #132 merged, and so did the web release
