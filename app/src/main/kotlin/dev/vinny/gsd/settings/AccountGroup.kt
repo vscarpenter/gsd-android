@@ -22,6 +22,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.vinny.gsd.AppContainer
 import dev.vinny.gsd.R
 import dev.vinny.gsd.sync.DeleteAccountOutcome
+import dev.vinny.gsd.sync.SessionsEnded
 import dev.vinny.gsd.theme.GsdType
 import dev.vinny.gsd.theme.LocalGsdColors
 import dev.vinny.gsd.ui.SignInButton
@@ -57,14 +58,17 @@ internal fun AccountGroup(container: AppContainer, onOpenHistory: () -> Unit) {
     val email by container.prefs.lastOwnerEmail.collectAsStateWithLifecycle(initialValue = null)
     val authProvider by container.prefs.lastAuthProvider.collectAsStateWithLifecycle(initialValue = null)
     var deleteOpen by remember { mutableStateOf(false) }
+    // Each holds the count from when the user tapped, so an open dialog can't count down to zero
+    var signOutUnsynced by remember { mutableStateOf<Int?>(null) }
+    var everywhereUnsynced by remember { mutableStateOf<Int?>(null) }
     var signInFailed by remember { mutableStateOf(false) }
-    val deletionMessage by container.accountDeletionMessage.collectAsStateWithLifecycle()
+    val accountMessage by container.accountMessage.collectAsStateWithLifecycle()
 
     fun deleteAccount(eraseLocal: Boolean) {
         deleteOpen = false
         // The app's scope, so a rotation cannot cancel a deletion midway or lose its outcome (finding 40)
         container.appScope.launch {
-            container.accountDeletionMessage.value = when (
+            container.accountMessage.value = when (
                 container.syncCoordinator.deleteAccount(container.api, container.api, eraseLocal = eraseLocal)
             ) {
                 DeleteAccountOutcome.Deleted -> null
@@ -76,10 +80,34 @@ internal fun AccountGroup(container: AppContainer, onOpenHistory: () -> Unit) {
         }
     }
 
+    fun signOut() {
+        signOutUnsynced = null
+        container.appScope.launch { container.syncCoordinator.signOut() }
+    }
+
+    fun signOutEverywhere() {
+        everywhereUnsynced = null
+        // The app's scope, as for a deletion: a rotation must not lose whether the other sessions ended
+        container.appScope.launch {
+            container.accountMessage.value = null
+            container.accountMessage.value = try {
+                when (container.syncCoordinator.signOutEverywhere()) {
+                    SessionsEnded.EVERYWHERE -> null
+                    SessionsEnded.THIS_DEVICE_ONLY -> R.string.sign_out_everywhere_this_device_only
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                android.util.Log.w("GsdAuth", "sign out everywhere failed: ${failure.javaClass.simpleName}")
+                R.string.sign_out_everywhere_failed
+            }
+        }
+    }
+
     fun launchProvider(provider: String) {
         scope.launch {
             signInFailed = false
-            container.accountDeletionMessage.value = null
+            container.accountMessage.value = null
             signInFailed = !openSignIn(container, context, provider)
         }
     }
@@ -111,16 +139,34 @@ internal fun AccountGroup(container: AppContainer, onOpenHistory: () -> Unit) {
             ActionRow(R.string.account_sync_now) { container.syncCoordinator.requestSync(true) }
             ActionRow(R.string.account_sync_history, onClick = onOpenHistory)
             ActionRow(R.string.account_sign_out) {
-                container.appScope.launch { container.syncCoordinator.signOut() }
+                val unsynced = pending + failed
+                if (unsynced == 0) signOut() else signOutUnsynced = unsynced
             }
+            ActionRow(R.string.account_sign_out_everywhere) { everywhereUnsynced = pending + failed }
             ActionRow(R.string.account_delete, tint = gsd.alert) { deleteOpen = true }
         }
         // Rendered outside the signed-in branch: a local-erase failure after a successful
-        // remote delete flips signedIn to false before this recomposes, so the message must
-        // survive that transition to stay visible.
-        deletionMessage?.let {
+        // remote delete flips signedIn to false before this recomposes, and so does signing out
+        // of this device only, so the message must survive that transition to stay visible.
+        accountMessage?.let {
             Text(stringResource(it), style = GsdType.subhead, color = gsd.alert, modifier = Modifier.announced())
         }
+    }
+
+    signOutUnsynced?.let { unsynced ->
+        SignOutDialog(
+            unsynced,
+            onSyncNow = {
+                signOutUnsynced = null
+                container.syncCoordinator.requestSync(true)
+            },
+            onSignOut = { signOut() },
+            onDismiss = { signOutUnsynced = null },
+        )
+    }
+
+    everywhereUnsynced?.let { unsynced ->
+        SignOutEverywhereDialog(unsynced, onConfirm = { signOutEverywhere() }, onDismiss = { everywhereUnsynced = null })
     }
 
     if (deleteOpen) {

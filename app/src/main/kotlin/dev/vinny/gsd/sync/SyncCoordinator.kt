@@ -103,8 +103,12 @@ class SyncCoordinator(
                         // (spec §10.3). Forget the token too, or a restart would sign back in to a dead
                         // session (review S1). Expired first, so whoever sees "signed out" also sees why.
                         auth.signOut()
-                        _sessionExpired.value = true
-                        _signedIn.value = false
+                        // Unless the user got there first: signing out everywhere makes the server refuse a
+                        // request already out, and a sign-out they chose isn't an expired session.
+                        if (_signedIn.value) {
+                            _sessionExpired.value = true
+                            _signedIn.value = false
+                        }
                     }
                 } finally {
                     syncing.value = false
@@ -296,6 +300,14 @@ class SyncCoordinator(
     suspend fun signOut() {
         auth.signOut()
         _signedIn.value = false
+    }
+
+    /** Throws, and stays signed in, when the server can't confirm that the other sessions ended (spec §10.3). */
+    suspend fun signOutEverywhere(): SessionsEnded {
+        val ended = auth.signOutEverywhere()
+        _signedIn.value = false
+        _sessionExpired.value = false // a run the server refused before this answer arrived may have set it
+        return ended
     }
 
     /**

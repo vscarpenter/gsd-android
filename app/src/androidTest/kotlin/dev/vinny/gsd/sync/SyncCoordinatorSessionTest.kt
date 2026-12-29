@@ -23,11 +23,16 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -46,6 +51,10 @@ private class SessionRemote(private val token: () -> String?, private val task: 
     /** A token the server revoked before it expired: the app still holds it, the server rejects it. */
     @Volatile var tokenRevoked = false
 
+    /** While set, the identity check says it started and then waits, so a test can act in the middle of a run. */
+    @Volatile var hold: CompletableDeferred<Unit>? = null
+    val confirming = CompletableDeferred<Unit>()
+
     private fun guest() = token() == null || tokenRevoked
 
     override suspend fun listTasks(page: Int, updatedCursor: String): TaskListPage {
@@ -62,6 +71,10 @@ private class SessionRemote(private val token: () -> String?, private val task: 
 
     override suspend fun deleteTask(recordId: String) = Unit
     override suspend fun confirmIdentity(ownerId: String) {
+        hold?.let {
+            confirming.complete(Unit)
+            it.await()
+        }
         if (guest()) throw PocketBaseApi.Unauthorized(401)
     }
 }
@@ -118,10 +131,12 @@ class SyncCoordinatorSessionTest {
     )
 
     /** A signed-in coordinator whose one task is already on the server (no queue row). */
-    private suspend fun signedInFixture(): Fixture {
+    private suspend fun signedInFixture(authClient: OkHttpClient = OkHttpClient()): Fixture {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val tokens = CachedTokenStore(MemoryTokenStore(healthyToken))
-        val auth = AuthManager(PocketBaseApi("http://127.0.0.1:9", { tokens.cachedToken() }), tokens, clock)
+        val auth = AuthManager(
+            PocketBaseApi("http://127.0.0.1:9", { tokens.cachedToken() }, authClient), tokens, clock,
+        )
         val local = RoomSyncLocalStore(db)
         val remote = SessionRemote({ tokens.cachedToken() }, synced)
         val engine = SyncEngine(remote, local, clock, throttleMs = 0, ownerId = { auth.currentUserId() })
@@ -200,6 +215,76 @@ class SyncCoordinatorSessionTest {
         assertEquals(null, fixture.tokens.token())
         assertEquals(listOf("synced-task"), fixture.local.activeTasks().map { it.id })
     }
+
+    /**
+     * Ending every session makes the server refuse a request that is already out. That 401 normally means the
+     * session expired, and after a sign-out the user chose, the note would be wrong.
+     */
+    @Test
+    fun aSyncCutShortBySigningOutEverywhereIsNotAnExpiredSession() = runBlocking {
+        val fixture = signedInFixture(serverAnswering(204))
+        val hold = CompletableDeferred<Unit>()
+        fixture.remote.hold = hold
+        fixture.remote.tokenRevoked = true
+        fixture.coordinator.requestSync(true)
+        withTimeoutOrNull(5_000) { fixture.remote.confirming.await() } ?: fail("the run never checked the session")
+
+        fixture.coordinator.signOutEverywhere()
+        val runs = fixture.coordinator.finishedRuns.value
+        hold.complete(Unit) // the server's refusal lands only now
+        withTimeoutOrNull(5_000) { fixture.coordinator.finishedRuns.first { it > runs } } ?: fail("the run never finished")
+
+        assertFalse(fixture.coordinator.signedIn.value)
+        assertFalse(fixture.coordinator.sessionExpired.value)
+        assertEquals(listOf("synced-task"), fixture.local.activeTasks().map { it.id })
+    }
+
+    /** The same refusal, landing before the server's answer to the sign-out does. */
+    @Test
+    fun aSessionRefusedWhileSigningOutEverywhereIsNotExpiredEither() = runBlocking {
+        var beforeAnswer: suspend () -> Unit = {}
+        val fixture = signedInFixture(serverAnswering(204) { runBlocking { beforeAnswer() } })
+        beforeAnswer = {
+            fixture.remote.tokenRevoked = true
+            fixture.coordinator.requestSync(true)
+            awaitSignedIn(fixture.coordinator, false)
+        }
+
+        assertEquals(SessionsEnded.EVERYWHERE, fixture.coordinator.signOutEverywhere())
+
+        assertFalse(fixture.coordinator.signedIn.value)
+        assertFalse(fixture.coordinator.sessionExpired.value)
+    }
+
+    /** The fixture's API points at a closed port, so this is a phone with no connection. */
+    @Test
+    fun signingOutEverywhereOfflineStaysSignedIn() = runBlocking {
+        val fixture = signedInFixture()
+
+        assertFailsWith<java.io.IOException> { fixture.coordinator.signOutEverywhere() }
+
+        assertTrue(fixture.coordinator.signedIn.value)
+        assertFalse(fixture.coordinator.sessionExpired.value)
+    }
+
+    @Test
+    fun signingOutEverywhereSignsOutAndKeepsEveryTask() = runBlocking {
+        val fixture = signedInFixture(serverAnswering(204))
+
+        assertEquals(SessionsEnded.EVERYWHERE, fixture.coordinator.signOutEverywhere())
+
+        assertFalse(fixture.coordinator.signedIn.value)
+        assertFalse(fixture.coordinator.sessionExpired.value)
+        assertEquals(null, fixture.tokens.token())
+        assertEquals(listOf("synced-task"), fixture.local.activeTasks().map { it.id })
+    }
+
+    /** Answers inside the client, so it runs the same on a device, which blocks plain HTTP. */
+    private fun serverAnswering(code: Int, beforeAnswer: () -> Unit = {}) = OkHttpClient.Builder().addInterceptor { chain ->
+        beforeAnswer()
+        Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+            .code(code).message("test").body("".toResponseBody()).build()
+    }.build()
 
     /** Parity backlog B-46: the auto-archive sweep hangs off a clean sync, once its pull has landed. */
     @Test
