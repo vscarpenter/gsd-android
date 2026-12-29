@@ -13,6 +13,14 @@ interface TokenStore {
     suspend fun clear()
 }
 
+/** What [AuthManager.signOutEverywhere] did. */
+enum class SessionsEnded {
+    EVERYWHERE,
+
+    /** The server has no route to end sessions, so only this device signed out. */
+    THIS_DEVICE_ONLY,
+}
+
 /**
  * OAuth2 + PKCE via the web bounce (spec §10): PocketBase issues per-attempt
  * PKCE material; we hold it in memory only, validate `state` on the callback,
@@ -28,6 +36,7 @@ class AuthManager(
     class StateMismatch : Exception("OAuth state mismatch")
     class MissingCode : Exception("OAuth callback carried no code")
     class InvalidToken : Exception("Token has no user id claim")
+    class NotSignedIn : Exception("There is no session to end")
 
     data class PendingAuth(val provider: String, val state: String, val codeVerifier: String, val url: String)
 
@@ -96,6 +105,46 @@ class AuthManager(
     }
 
     suspend fun signOut() = writes.withLock { tokens.clear() }
+
+    /**
+     * Clears the session that a refused sync run started with. [refused] is the token it held then, or null if it
+     * held none. A different token in the store belongs to a later sign-in, which this refusal says nothing about,
+     * so it stays and this returns false.
+     */
+    suspend fun endRefusedSession(refused: String?): Boolean = writes.withLock {
+        val stored = tokens.token()
+        if (stored != null && stored != refused) return@withLock false
+        tokens.clear()
+        true
+    }
+
+    /**
+     * Ends every session for the account, then signs out here (spec §10.3, web `signOutEverywhere`). Any answer
+     * that leaves the other sessions in doubt throws and keeps this one, so nobody believes a lost phone is
+     * signed out when it isn't.
+     *
+     * With no token there's nothing to send: the server would answer 401 to a request it can't tie to an account.
+     */
+    suspend fun signOutEverywhere(): SessionsEnded {
+        val sent = tokens.token() ?: throw NotSignedIn()
+        val ended = try {
+            api.revokeSessions()
+            SessionsEnded.EVERYWHERE
+        } catch (absent: PocketBaseApi.HttpError) {
+            if (absent.code != 404) throw absent
+            SessionsEnded.THIS_DEVICE_ONLY
+        } catch (refused: PocketBaseApi.Unauthorized) {
+            // A 401 on an unexpired token means the key has already changed, for example when an earlier try
+            // worked and its reply was lost. An expired token is refused either way, so it proves nothing.
+            if (!refused.endsSession || !isUnexpired(sent)) throw refused
+            SessionsEnded.EVERYWHERE
+        }
+        signOut()
+        return ended
+    }
+
+    private fun isUnexpired(token: String): Boolean =
+        Jwt.decodePayload(token)?.expiresAt?.isAfter(clock.instant()) == true
 
     companion object {
         fun queryParams(uri: String): Map<String, String> {

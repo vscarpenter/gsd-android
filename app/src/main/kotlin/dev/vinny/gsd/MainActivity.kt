@@ -165,29 +165,16 @@ class MainActivity : ComponentActivity() {
                     switchPrompt?.let { pendingAuth ->
                         // The app's scope, so a rotation cannot cancel an account switch midway (finding 40)
                         val scope = container.appScope
-                        androidx.compose.material3.AlertDialog(
-                            onDismissRequest = { scope.launch { container.syncCoordinator.cancelSwitch() } },
-                            title = { Text(stringResource(R.string.switch_title)) },
-                            text = { Text(stringResource(R.string.switch_body)) },
-                            confirmButton = {
-                                androidx.compose.foundation.layout.Column {
-                                    androidx.compose.material3.TextButton(onClick = {
-                                        scope.launch {
-                                            container.syncCoordinator.confirmOwner(pendingAuth, eraseLocalFirst = false)
-                                        }
-                                    }) { Text(stringResource(R.string.switch_keep)) }
-                                    androidx.compose.material3.TextButton(onClick = {
-                                        scope.launch {
-                                            container.syncCoordinator.confirmOwner(pendingAuth, eraseLocalFirst = true)
-                                        }
-                                    }) { Text(stringResource(R.string.switch_fresh)) }
-                                }
-                            },
-                            dismissButton = {
-                                androidx.compose.material3.TextButton(onClick = {
-                                    scope.launch { container.syncCoordinator.cancelSwitch() }
-                                }) { Text(stringResource(R.string.dialog_cancel)) }
-                            },
+                        val pending by container.syncCoordinator.pendingCount.collectAsStateWithLifecycle(initialValue = 0)
+                        val failed by container.syncCoordinator.failedCount.collectAsStateWithLifecycle(initialValue = 0)
+                        fun confirm(eraseLocalFirst: Boolean) {
+                            scope.launch { container.syncCoordinator.confirmOwner(pendingAuth, eraseLocalFirst) }
+                        }
+                        dev.vinny.gsd.settings.AccountSwitchDialog(
+                            unsynced = pending + failed,
+                            onKeep = { confirm(eraseLocalFirst = false) },
+                            onStartFresh = { confirm(eraseLocalFirst = true) },
+                            onCancel = { scope.launch { container.syncCoordinator.cancelSwitch() } },
                         )
                     }
                     // Unknown until the pref loads. Assuming "done" composed the nav host for a moment on a

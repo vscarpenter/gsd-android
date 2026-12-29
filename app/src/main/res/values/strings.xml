@@ -480,6 +480,18 @@
     <string name="account_sync_now">Sync now</string>
     <string name="account_sync_history">Sync history</string>
     <string name="account_sign_out">Sign out</string>
+    <plurals name="sign_out_unsynced">
+        <item quantity="one">%1$d change hasn\'t synced</item>
+        <item quantity="other">%1$d changes haven\'t synced</item>
+    </plurals>
+    <string name="sign_out_unsynced_body">Edits stay on this device and upload the next time you sign in. Tasks you deleted may come back.</string>
+    <string name="sign_out_anyway">Sign out anyway</string>
+    <string name="account_sign_out_everywhere">Sign out everywhere…</string>
+    <string name="sign_out_everywhere_title">Sign out everywhere?</string>
+    <string name="sign_out_everywhere_body">This ends every session for this account, on this device and every other one, including AI assistants set up with a token from it. Each one will need to sign in again.</string>
+    <string name="sign_out_everywhere_confirm">Sign out everywhere</string>
+    <string name="sign_out_everywhere_this_device_only">Signed out on this device. This server can\'t end your other sessions.</string>
+    <string name="sign_out_everywhere_failed">Couldn\'t sign out everywhere. You\'re still signed in. Check your connection and try again.</string>
     <string name="account_delete">Delete account…</string>
     <string name="account_delete_title">Delete your account?</string>
     <string name="account_delete_body">This permanently removes your account and every synced task.</string>
@@ -491,6 +503,10 @@
     <string name="account_delete_local_incomplete">Cloud account deleted, but local erase was incomplete. Use Erase all data to retry local cleanup.</string>
     <string name="switch_title">Different account</string>
     <string name="switch_body">You signed in with a different account than last time, and there are tasks on this device.</string>
+    <plurals name="switch_unsynced">
+        <item quantity="one">%1$d change on this device hasn\'t synced. Starting fresh erases it.</item>
+        <item quantity="other">%1$d changes on this device haven\'t synced. Starting fresh erases them.</item>
+    </plurals>
     <string name="switch_keep">Keep my tasks</string>
     <string name="switch_fresh">Start fresh (erase tasks on this device)</string>
     <string name="health_offline">Offline. Changes will sync when you reconnect.</string>

@@ -2,6 +2,7 @@ package dev.vinny.gsd.settings
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import dev.vinny.gsd.theme.GsdTheme
@@ -24,6 +25,15 @@ class SignedOutAccountTest {
         show(sessionExpired = true)
         rule.onNodeWithText(expiredNote).assertIsDisplayed()
         rule.onNodeWithText("Sign in with Google").assertIsDisplayed()
+    }
+
+    /** Off while the server is still ending every session: a late answer would end the new one too. */
+    @Test
+    fun theSignInOptionsCanBeHeld() {
+        rule.setContent {
+            GsdTheme { Column { SignedOutAccount(false, signInError = null, enabled = false, onProvider = {}) } }
+        }
+        for (provider in listOf("Google", "Apple", "GitHub")) rule.onNodeWithText("Sign in with $provider").assertIsNotEnabled()
     }
 
     @Test

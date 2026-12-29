@@ -17,14 +17,15 @@ import dev.vinny.gsd.theme.LocalGsdColors
  * text, at least 48dp tall. Settings showed bare text links (review finding 29).
  */
 @Composable
-fun SignInButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun SignInButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val gsd = LocalGsdColors.current
     OutlinedButton(
         onClick = onClick,
+        enabled = enabled,
         shape = CircleShape,
         border = BorderStroke(1.dp, gsd.hairlineStrong),
         modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
     ) {
-        Text(label, style = GsdType.body, color = gsd.tint)
+        Text(label, style = GsdType.body, color = if (enabled) gsd.tint else gsd.ink3)
     }
 }

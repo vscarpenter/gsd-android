@@ -56,6 +56,10 @@ class SyncCoordinator(
     val signedIn: StateFlow<Boolean> = _signedIn.asStateFlow()
     private val _sessionExpired = MutableStateFlow(false)
     val sessionExpired: StateFlow<Boolean> = _sessionExpired.asStateFlow()
+    private val _endingSessions = MutableStateFlow(false)
+
+    /** True while the server is asked to end every session. Settings holds its account actions until it answers. */
+    val endingSessions: StateFlow<Boolean> = _endingSessions.asStateFlow()
     val pendingCount = db.syncQueueDao().observePendingCount()
     val failedCount = db.syncQueueDao().observeFailedCount()
     val lastResult = MutableStateFlow<SyncResult?>(null)
@@ -95,6 +99,7 @@ class SyncCoordinator(
                 syncing.value = true
                 try {
                     auth.ensureFreshToken()
+                    val session = tokens.token()
                     val result = engine.runSync(user)
                     lastResult.value = result
                     if (result.clean) runAfterCleanSync()
@@ -102,9 +107,14 @@ class SyncCoordinator(
                         // The server rejected the token, or a refresh already cleared it: the session is over
                         // (spec §10.3). Forget the token too, or a restart would sign back in to a dead
                         // session (review S1). Expired first, so whoever sees "signed out" also sees why.
-                        auth.signOut()
-                        _sessionExpired.value = true
-                        _signedIn.value = false
+                        val ended = auth.endRefusedSession(session)
+                        // Unless the user got there first: signing out everywhere makes the server refuse a
+                        // request already out, and a sign-out they chose isn't an expired session. If they
+                        // have signed in again since this run started, that session stands.
+                        if (ended && _signedIn.value) {
+                            _sessionExpired.value = true
+                            _signedIn.value = false
+                        }
                     }
                 } finally {
                     syncing.value = false
@@ -296,6 +306,26 @@ class SyncCoordinator(
     suspend fun signOut() {
         auth.signOut()
         _signedIn.value = false
+    }
+
+    /**
+     * Throws, and stays signed in, when the server can't confirm that the other sessions ended (spec §10.3).
+     * Null when this session had already ended, so there was nothing to send.
+     */
+    suspend fun signOutEverywhere(): SessionsEnded? {
+        _endingSessions.value = true
+        try {
+            val ended = try {
+                auth.signOutEverywhere()
+            } catch (_: AuthManager.NotSignedIn) {
+                null
+            }
+            _signedIn.value = false
+            _sessionExpired.value = false // a run the server refused before this answer arrived may have set it
+            return ended
+        } finally {
+            _endingSessions.value = false
+        }
     }
 
     /**

@@ -43,8 +43,8 @@ class AppContainer(context: Context) {
     /** What that work has to tell the user, shown once by Settings, even after a trip elsewhere. */
     val settingsMessages = dev.vinny.gsd.palette.OneShotRequest<String>()
 
-    /** The last account deletion's outcome. It stays until the next sign-in attempt (spec §8.21). */
-    val accountDeletionMessage = kotlinx.coroutines.flow.MutableStateFlow<Int?>(null)
+    /** What the last account deletion or sign-out everywhere has to say. It stays until the next sign-in attempt (spec §8.21). */
+    val accountMessage = kotlinx.coroutines.flow.MutableStateFlow<Int?>(null)
 
     val db: GsdDatabase = GsdDatabase.build(context)
 

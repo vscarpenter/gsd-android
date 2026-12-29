@@ -15,6 +15,7 @@ import org.junit.Before
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -212,11 +213,107 @@ class AuthManagerTest {
         assertEquals(stale, tokens.stored)
     }
 
+    // Sign out everywhere. The server's answer decides what the app may claim (spec §10.3, web `signOutEverywhere`).
+    private val live get() = jwt("user-1", now.plusSeconds(14L * 86_400))
+
+    private fun answerRevoke(code: Int) {
+        tokens.stored = live
+        server.enqueue(MockResponse().setResponseCode(code))
+    }
+
+    @Test
+    fun `a confirmed revoke ends every session and this one`() = runBlocking {
+        val sent = live
+        answerRevoke(204)
+        assertEquals(SessionsEnded.EVERYWHERE, auth.signOutEverywhere())
+        assertNull(tokens.stored)
+        val request = server.takeRequest()
+        assertEquals("DELETE /api/gsd/sessions", "${request.method} ${request.path}")
+        assertEquals(sent, request.getHeader("Authorization"))
+    }
+
+    @Test
+    fun `a server without the revoke route signs out only this device`() = runBlocking {
+        answerRevoke(404)
+        assertEquals(SessionsEnded.THIS_DEVICE_ONLY, auth.signOutEverywhere())
+        assertNull(tokens.stored)
+    }
+
+    // The first try worked and its reply was lost. The retry is refused because every token, this one
+    // included, has already stopped working.
+    @Test
+    fun `a refused unexpired token means the sessions have already ended`() = runBlocking {
+        answerRevoke(401)
+        assertEquals(SessionsEnded.EVERYWHERE, auth.signOutEverywhere())
+        assertNull(tokens.stored)
+    }
+
+    // An expired token is refused whether or not the other sessions ended, so nothing is claimed.
+    @Test
+    fun `a refused expired token stays signed in`() = runBlocking {
+        val expired = jwt("user-1", now.minusSeconds(60))
+        tokens.stored = expired
+        server.enqueue(MockResponse().setResponseCode(401))
+        assertFailsWith<PocketBaseApi.Unauthorized> { auth.signOutEverywhere() }
+        assertEquals(expired, tokens.stored)
+    }
+
+    @Test
+    fun `any other answer to a revoke stays signed in`() = runBlocking {
+        for (code in listOf(403, 429, 500, 503)) {
+            answerRevoke(code)
+            assertFailsWith<Exception>("HTTP $code") { auth.signOutEverywhere() }
+            assertEquals(live, tokens.stored, "HTTP $code")
+        }
+    }
+
+    @Test
+    fun `a revoke that never reaches the server stays signed in`() = runBlocking {
+        tokens.stored = live
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+        assertFailsWith<java.io.IOException> { auth.signOutEverywhere() }
+        assertEquals(live, tokens.stored)
+    }
+
+    // The session can end while the dialog is open. Without a token the server's 401 says nothing about it.
+    @Test
+    fun `with no session left there is nothing to send`() = runBlocking {
+        tokens.stored = null
+        server.enqueue(MockResponse().setResponseCode(401))
+        assertFailsWith<AuthManager.NotSignedIn> { auth.signOutEverywhere() }
+        assertEquals(0, server.requestCount)
+    }
+
     @Test
     fun `current user id comes from the stored token`() = runBlocking {
         tokens.stored = jwt("user-42", now.plusSeconds(86_400))
         assertEquals("user-42", auth.currentUserId())
         tokens.stored = null
         assertNull(auth.currentUserId())
+    }
+
+    @Test
+    fun `a refused run clears the token it started with`() = runBlocking {
+        val refused = jwt("user-1", now.plusSeconds(30L * 24 * 3600))
+        tokens.stored = refused
+
+        assertTrue(auth.endRefusedSession(refused))
+        assertNull(tokens.stored)
+    }
+
+    @Test
+    fun `a refused run leaves a later sign-in alone`() = runBlocking {
+        val later = jwt("user-1", now.plusSeconds(29L * 24 * 3600))
+        tokens.stored = later
+
+        assertFalse(auth.endRefusedSession(jwt("user-1", now.plusSeconds(30L * 24 * 3600))))
+        assertFalse(auth.endRefusedSession(null)) // the run held no token, and the sign-in came during it
+        assertEquals(later, tokens.stored)
+    }
+
+    @Test
+    fun `a refused run ends the session when no token is left`() = runBlocking {
+        assertTrue(auth.endRefusedSession(jwt("user-1", now.plusSeconds(30L * 24 * 3600))))
+        assertTrue(auth.endRefusedSession(null))
     }
 }
