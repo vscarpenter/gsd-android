@@ -36,6 +36,7 @@ class AuthManager(
     class StateMismatch : Exception("OAuth state mismatch")
     class MissingCode : Exception("OAuth callback carried no code")
     class InvalidToken : Exception("Token has no user id claim")
+    class NotSignedIn : Exception("There is no session to end")
 
     data class PendingAuth(val provider: String, val state: String, val codeVerifier: String, val url: String)
 
@@ -109,9 +110,11 @@ class AuthManager(
      * Ends every session for the account, then signs out here (spec §10.3, web `signOutEverywhere`). Any answer
      * that leaves the other sessions in doubt throws and keeps this one, so nobody believes a lost phone is
      * signed out when it isn't.
+     *
+     * With no token there's nothing to send: the server would answer 401 to a request it can't tie to an account.
      */
     suspend fun signOutEverywhere(): SessionsEnded {
-        val sent = tokens.token()
+        val sent = tokens.token() ?: throw NotSignedIn()
         val ended = try {
             api.revokeSessions()
             SessionsEnded.EVERYWHERE
@@ -128,8 +131,8 @@ class AuthManager(
         return ended
     }
 
-    private fun isUnexpired(token: String?): Boolean =
-        token?.let { Jwt.decodePayload(it) }?.expiresAt?.isAfter(clock.instant()) == true
+    private fun isUnexpired(token: String): Boolean =
+        Jwt.decodePayload(token)?.expiresAt?.isAfter(clock.instant()) == true
 
     companion object {
         fun queryParams(uri: String): Map<String, String> {

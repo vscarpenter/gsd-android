@@ -278,16 +278,21 @@ private fun ToggleRow(labelRes: Int, value: Boolean, onChange: (Boolean) -> Unit
 
 /** A tappable row of tinted text, at least 48dp tall; rows had measured under 48dp (finding 29). */
 @Composable
-internal fun ActionRow(labelRes: Int, tint: androidx.compose.ui.graphics.Color? = null, onClick: () -> Unit) {
+internal fun ActionRow(
+    labelRes: Int,
+    tint: androidx.compose.ui.graphics.Color? = null,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
     val gsd = LocalGsdColors.current
     Text(
         stringResource(labelRes),
         style = GsdType.body,
-        color = tint ?: gsd.tint,
+        color = if (enabled) tint ?: gsd.tint else gsd.ink3,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .wrapContentHeight(Alignment.CenterVertically),
     )
 }

@@ -279,6 +279,37 @@ class SyncCoordinatorSessionTest {
         assertEquals(listOf("synced-task"), fixture.local.activeTasks().map { it.id })
     }
 
+    /** The session ended while the dialog was open, so confirming has nothing to end and nothing to report. */
+    @Test
+    fun signingOutEverywhereWithNoSessionLeftSignsOutQuietly() = runBlocking {
+        val fixture = signedInFixture(serverAnswering(401))
+        fixture.tokens.clear()
+
+        assertEquals(null, fixture.coordinator.signOutEverywhere())
+
+        assertFalse(fixture.coordinator.signedIn.value)
+        assertFalse(fixture.coordinator.sessionExpired.value)
+    }
+
+    /** Settings disables its account actions on this, so a late answer can't land on another sign-out or sign-in. */
+    @Test
+    fun endingEverySessionIsMarkedUntilTheServerConfirms() = assertMarkedUntilTheServerAnswers(204)
+
+    @Test
+    fun endingEverySessionIsMarkedUntilTheServerFails() = assertMarkedUntilTheServerAnswers(500)
+
+    private fun assertMarkedUntilTheServerAnswers(code: Int) = runBlocking {
+        var during = false
+        var read: () -> Boolean = { false }
+        val fixture = signedInFixture(serverAnswering(code) { during = read() })
+        read = { fixture.coordinator.endingSessions.value }
+
+        runCatching { fixture.coordinator.signOutEverywhere() }
+
+        assertTrue(during)
+        assertFalse(fixture.coordinator.endingSessions.value)
+    }
+
     /** Answers inside the client, so it runs the same on a device, which blocks plain HTTP. */
     private fun serverAnswering(code: Int, beforeAnswer: () -> Unit = {}) = OkHttpClient.Builder().addInterceptor { chain ->
         beforeAnswer()

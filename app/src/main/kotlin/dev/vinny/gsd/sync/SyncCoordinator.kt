@@ -56,6 +56,10 @@ class SyncCoordinator(
     val signedIn: StateFlow<Boolean> = _signedIn.asStateFlow()
     private val _sessionExpired = MutableStateFlow(false)
     val sessionExpired: StateFlow<Boolean> = _sessionExpired.asStateFlow()
+    private val _endingSessions = MutableStateFlow(false)
+
+    /** True while the server is asked to end every session. Settings holds its account actions until it answers. */
+    val endingSessions: StateFlow<Boolean> = _endingSessions.asStateFlow()
     val pendingCount = db.syncQueueDao().observePendingCount()
     val failedCount = db.syncQueueDao().observeFailedCount()
     val lastResult = MutableStateFlow<SyncResult?>(null)
@@ -302,12 +306,24 @@ class SyncCoordinator(
         _signedIn.value = false
     }
 
-    /** Throws, and stays signed in, when the server can't confirm that the other sessions ended (spec §10.3). */
-    suspend fun signOutEverywhere(): SessionsEnded {
-        val ended = auth.signOutEverywhere()
-        _signedIn.value = false
-        _sessionExpired.value = false // a run the server refused before this answer arrived may have set it
-        return ended
+    /**
+     * Throws, and stays signed in, when the server can't confirm that the other sessions ended (spec §10.3).
+     * Null when this session had already ended, so there was nothing to send.
+     */
+    suspend fun signOutEverywhere(): SessionsEnded? {
+        _endingSessions.value = true
+        try {
+            val ended = try {
+                auth.signOutEverywhere()
+            } catch (_: AuthManager.NotSignedIn) {
+                null
+            }
+            _signedIn.value = false
+            _sessionExpired.value = false // a run the server refused before this answer arrived may have set it
+            return ended
+        } finally {
+            _endingSessions.value = false
+        }
     }
 
     /**

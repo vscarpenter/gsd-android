@@ -8,6 +8,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +46,10 @@ internal suspend fun openSignIn(container: AppContainer, context: android.conten
         false
     }
 
+/** The failed-everywhere message says "You're still signed in", so it shows only while that's true. */
+internal fun accountMessageToShow(message: Int?, signedIn: Boolean): Int? =
+    message.takeIf { signedIn || it != R.string.sign_out_everywhere_failed }
+
 /** Settings Account section (spec §8.17.3): signing in IS enabling sync — no toggle. */
 @Composable
 internal fun AccountGroup(container: AppContainer, onOpenHistory: () -> Unit) {
@@ -53,6 +58,7 @@ internal fun AccountGroup(container: AppContainer, onOpenHistory: () -> Unit) {
     val context = LocalContext.current
     val signedIn by container.syncCoordinator.signedIn.collectAsStateWithLifecycle()
     val sessionExpired by container.syncCoordinator.sessionExpired.collectAsStateWithLifecycle()
+    val endingSessions by container.syncCoordinator.endingSessions.collectAsStateWithLifecycle()
     val pending by container.syncCoordinator.pendingCount.collectAsStateWithLifecycle(initialValue = 0)
     val failed by container.syncCoordinator.failedCount.collectAsStateWithLifecycle(initialValue = 0)
     val email by container.prefs.lastOwnerEmail.collectAsStateWithLifecycle(initialValue = null)
@@ -63,6 +69,14 @@ internal fun AccountGroup(container: AppContainer, onOpenHistory: () -> Unit) {
     var everywhereUnsynced by remember { mutableStateOf<Int?>(null) }
     var signInFailed by remember { mutableStateOf(false) }
     val accountMessage by container.accountMessage.collectAsStateWithLifecycle()
+
+    // A sync can end the session while a dialog asks about signing out, which leaves nothing to ask
+    LaunchedEffect(signedIn) {
+        if (!signedIn) {
+            signOutUnsynced = null
+            everywhereUnsynced = null
+        }
+    }
 
     fun deleteAccount(eraseLocal: Boolean) {
         deleteOpen = false
@@ -82,6 +96,7 @@ internal fun AccountGroup(container: AppContainer, onOpenHistory: () -> Unit) {
 
     fun signOut() {
         signOutUnsynced = null
+        container.accountMessage.value = null
         container.appScope.launch { container.syncCoordinator.signOut() }
     }
 
@@ -92,7 +107,7 @@ internal fun AccountGroup(container: AppContainer, onOpenHistory: () -> Unit) {
             container.accountMessage.value = null
             container.accountMessage.value = try {
                 when (container.syncCoordinator.signOutEverywhere()) {
-                    SessionsEnded.EVERYWHERE -> null
+                    SessionsEnded.EVERYWHERE, null -> null
                     SessionsEnded.THIS_DEVICE_ONLY -> R.string.sign_out_everywhere_this_device_only
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -116,7 +131,7 @@ internal fun AccountGroup(container: AppContainer, onOpenHistory: () -> Unit) {
         GroupLabel(R.string.settings_account)
         if (!signedIn) {
             val signInError = if (signInFailed) stringResource(R.string.sign_in_error) else null
-            SignedOutAccount(sessionExpired, signInError) { launchProvider(it) }
+            SignedOutAccount(sessionExpired, signInError, enabled = !endingSessions) { launchProvider(it) }
         } else {
             email?.let { address ->
                 Text(address, style = GsdType.body, color = gsd.ink)
@@ -138,17 +153,20 @@ internal fun AccountGroup(container: AppContainer, onOpenHistory: () -> Unit) {
             }
             ActionRow(R.string.account_sync_now) { container.syncCoordinator.requestSync(true) }
             ActionRow(R.string.account_sync_history, onClick = onOpenHistory)
-            ActionRow(R.string.account_sign_out) {
+            // Held until the server answers, so a late answer can't land on another sign-out or sign-in
+            ActionRow(R.string.account_sign_out, enabled = !endingSessions) {
                 val unsynced = pending + failed
                 if (unsynced == 0) signOut() else signOutUnsynced = unsynced
             }
-            ActionRow(R.string.account_sign_out_everywhere) { everywhereUnsynced = pending + failed }
-            ActionRow(R.string.account_delete, tint = gsd.alert) { deleteOpen = true }
+            ActionRow(R.string.account_sign_out_everywhere, enabled = !endingSessions) {
+                everywhereUnsynced = pending + failed
+            }
+            ActionRow(R.string.account_delete, tint = gsd.alert, enabled = !endingSessions) { deleteOpen = true }
         }
         // Rendered outside the signed-in branch: a local-erase failure after a successful
         // remote delete flips signedIn to false before this recomposes, and so does signing out
         // of this device only, so the message must survive that transition to stay visible.
-        accountMessage?.let {
+        accountMessageToShow(accountMessage, signedIn)?.let {
             Text(stringResource(it), style = GsdType.subhead, color = gsd.alert, modifier = Modifier.announced())
         }
     }
@@ -193,16 +211,21 @@ internal fun AccountGroup(container: AppContainer, onOpenHistory: () -> Unit) {
 
 /** The signed-out Account rows. They emit straight into the caller's column, so its spacing applies. */
 @Composable
-internal fun SignedOutAccount(sessionExpired: Boolean, signInError: String?, onProvider: (String) -> Unit) {
+internal fun SignedOutAccount(
+    sessionExpired: Boolean,
+    signInError: String?,
+    enabled: Boolean = true,
+    onProvider: (String) -> Unit,
+) {
     val gsd = LocalGsdColors.current
     if (sessionExpired) {
         // Ochre, not alert: nothing was lost, the user only needs to sign in again (spec §5.3)
         Text(stringResource(R.string.health_expired), style = GsdType.metadata, color = gsd.ochreInk)
     }
     // Buttons, not bare text links (finding 29)
-    SignInButton(stringResource(R.string.sign_in_google), onClick = { onProvider("google") })
-    SignInButton(stringResource(R.string.sign_in_apple), onClick = { onProvider("apple") })
-    SignInButton(stringResource(R.string.sign_in_github), onClick = { onProvider("github") })
+    SignInButton(stringResource(R.string.sign_in_google), onClick = { onProvider("google") }, enabled = enabled)
+    SignInButton(stringResource(R.string.sign_in_apple), onClick = { onProvider("apple") }, enabled = enabled)
+    SignInButton(stringResource(R.string.sign_in_github), onClick = { onProvider("github") }, enabled = enabled)
     signInError?.let { Text(it, style = GsdType.metadata, color = gsd.alert, modifier = Modifier.announced()) }
     Text(stringResource(R.string.account_privacy_hint), style = GsdType.metadata, color = gsd.ink3)
 }

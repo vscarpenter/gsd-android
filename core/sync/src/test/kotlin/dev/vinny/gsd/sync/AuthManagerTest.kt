@@ -274,6 +274,15 @@ class AuthManagerTest {
         assertEquals(live, tokens.stored)
     }
 
+    // The session can end while the dialog is open. Without a token the server's 401 says nothing about it.
+    @Test
+    fun `with no session left there is nothing to send`() = runBlocking {
+        tokens.stored = null
+        server.enqueue(MockResponse().setResponseCode(401))
+        assertFailsWith<AuthManager.NotSignedIn> { auth.signOutEverywhere() }
+        assertEquals(0, server.requestCount)
+    }
+
     @Test
     fun `current user id comes from the stored token`() = runBlocking {
         tokens.stored = jwt("user-42", now.plusSeconds(86_400))
