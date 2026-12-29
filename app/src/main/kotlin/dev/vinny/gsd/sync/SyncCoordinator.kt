@@ -99,6 +99,7 @@ class SyncCoordinator(
                 syncing.value = true
                 try {
                     auth.ensureFreshToken()
+                    val session = tokens.token()
                     val result = engine.runSync(user)
                     lastResult.value = result
                     if (result.clean) runAfterCleanSync()
@@ -106,10 +107,11 @@ class SyncCoordinator(
                         // The server rejected the token, or a refresh already cleared it: the session is over
                         // (spec §10.3). Forget the token too, or a restart would sign back in to a dead
                         // session (review S1). Expired first, so whoever sees "signed out" also sees why.
-                        auth.signOut()
+                        val ended = auth.endRefusedSession(session)
                         // Unless the user got there first: signing out everywhere makes the server refuse a
-                        // request already out, and a sign-out they chose isn't an expired session.
-                        if (_signedIn.value) {
+                        // request already out, and a sign-out they chose isn't an expired session. If they
+                        // have signed in again since this run started, that session stands.
+                        if (ended && _signedIn.value) {
                             _sessionExpired.value = true
                             _signedIn.value = false
                         }

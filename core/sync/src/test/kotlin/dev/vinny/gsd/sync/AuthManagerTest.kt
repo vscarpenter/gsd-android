@@ -15,6 +15,7 @@ import org.junit.Before
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -289,5 +290,30 @@ class AuthManagerTest {
         assertEquals("user-42", auth.currentUserId())
         tokens.stored = null
         assertNull(auth.currentUserId())
+    }
+
+    @Test
+    fun `a refused run clears the token it started with`() = runBlocking {
+        val refused = jwt("user-1", now.plusSeconds(30L * 24 * 3600))
+        tokens.stored = refused
+
+        assertTrue(auth.endRefusedSession(refused))
+        assertNull(tokens.stored)
+    }
+
+    @Test
+    fun `a refused run leaves a later sign-in alone`() = runBlocking {
+        val later = jwt("user-1", now.plusSeconds(29L * 24 * 3600))
+        tokens.stored = later
+
+        assertFalse(auth.endRefusedSession(jwt("user-1", now.plusSeconds(30L * 24 * 3600))))
+        assertFalse(auth.endRefusedSession(null)) // the run held no token, and the sign-in came during it
+        assertEquals(later, tokens.stored)
+    }
+
+    @Test
+    fun `a refused run ends the session when no token is left`() = runBlocking {
+        assertTrue(auth.endRefusedSession(jwt("user-1", now.plusSeconds(30L * 24 * 3600))))
+        assertTrue(auth.endRefusedSession(null))
     }
 }

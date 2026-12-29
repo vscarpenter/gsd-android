@@ -310,6 +310,32 @@ class SyncCoordinatorSessionTest {
         assertFalse(fixture.coordinator.endingSessions.value)
     }
 
+    /** A run belongs to the sign-in it started with, so its refusal says nothing about a newer one. */
+    @Test
+    fun aRunRefusedAfterANewSignInLeavesThatSignInAlone() = runBlocking {
+        val fixture = signedInFixture()
+        val hold = CompletableDeferred<Unit>()
+        fixture.remote.hold = hold
+        fixture.remote.tokenRevoked = true
+        fixture.coordinator.requestSync(true)
+        withTimeoutOrNull(5_000) { fixture.remote.confirming.await() } ?: fail("the run never checked the session")
+
+        fixture.coordinator.signOut()
+        val newer = jwt("user-1", clock.instant().plusSeconds(29L * 24 * 3600))
+        fixture.tokens.save(newer)
+        fixture.coordinator.confirmOwner(AuthResult(newer, AuthRecord("user-1")), eraseLocalFirst = false)
+        fixture.remote.hold = null
+        fixture.remote.tokenRevoked = false // the server accepts the new sign-in; only the old run is refused
+        val runs = fixture.coordinator.finishedRuns.value
+        hold.completeExceptionally(PocketBaseApi.Unauthorized(401))
+        withTimeoutOrNull(5_000) { fixture.coordinator.finishedRuns.first { it > runs } }
+            ?: fail("the refused run never finished")
+
+        assertTrue(fixture.tokens.token() == newer, "a late refusal cleared the new sign-in")
+        assertTrue(fixture.coordinator.signedIn.value, "a late refusal signed the user out")
+        assertFalse(fixture.coordinator.sessionExpired.value, "a late refusal said the session expired")
+    }
+
     /** Answers inside the client, so it runs the same on a device, which blocks plain HTTP. */
     private fun serverAnswering(code: Int, beforeAnswer: () -> Unit = {}) = OkHttpClient.Builder().addInterceptor { chain ->
         beforeAnswer()

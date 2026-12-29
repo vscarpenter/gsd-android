@@ -107,6 +107,18 @@ class AuthManager(
     suspend fun signOut() = writes.withLock { tokens.clear() }
 
     /**
+     * Clears the session that a refused sync run started with. [refused] is the token it held then, or null if it
+     * held none. A different token in the store belongs to a later sign-in, which this refusal says nothing about,
+     * so it stays and this returns false.
+     */
+    suspend fun endRefusedSession(refused: String?): Boolean = writes.withLock {
+        val stored = tokens.token()
+        if (stored != null && stored != refused) return@withLock false
+        tokens.clear()
+        true
+    }
+
+    /**
      * Ends every session for the account, then signs out here (spec §10.3, web `signOutEverywhere`). Any answer
      * that leaves the other sessions in doubt throws and keeps this one, so nobody believes a lost phone is
      * signed out when it isn't.
