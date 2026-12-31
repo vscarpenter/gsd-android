@@ -44,6 +44,8 @@ class SyncCoordinator(
     private val prefs: GsdPrefs,
     /** In noBackupFilesDir, the one place a phone-to-phone transfer never copies (see [ensureOwnDeviceId]). */
     private val deviceMarker: File = File(context.noBackupFilesDir, "device-identity"),
+    private val e2eeContext: SyncE2eeContext? = null,
+    private val e2eeStateFlow: MutableStateFlow<E2eeState?> = MutableStateFlow(null),
 ) {
     private val foreground = MutableStateFlow(false)
     private val syncRequests = MutableSharedFlow<Boolean>(extraBufferCapacity = 16)
@@ -112,6 +114,8 @@ class SyncCoordinator(
                         // request already out, and a sign-out they chose isn't an expired session. If they
                         // have signed in again since this run started, that session stands.
                         if (ended && _signedIn.value) {
+                            e2eeContext?.keyStore?.clear()
+                            e2eeStateFlow.value = null
                             _sessionExpired.value = true
                             _signedIn.value = false
                         }
@@ -138,12 +142,22 @@ class SyncCoordinator(
             }
         }
         scope.launch {
-            // SSE runs foreground-only; every drop → full sync + backoff reconnect
-            combine(foreground, _signedIn) { fg, si -> fg && si }.collectLatest { active ->
+            // SSE runs foreground-only; stops quietly when E2EE pauses sync; switches collection between
+            // `tasks` (plaintext) and `encrypted_tasks` (active E2EE); every drop → full sync + backoff reconnect.
+            combine(foreground, _signedIn, e2eeStateFlow) { fg, si, e2ee ->
+                Triple(fg, si, e2ee)
+            }.collectLatest { (fg, si, e2ee) ->
+                if (!fg || !si) return@collectLatest
+                if (e2ee != null && e2ee.pausesSync) return@collectLatest
+                val encryptedMode = e2ee is E2eeState.Active
                 var backoffMs = 1_000L
-                while (active && scope.isActive) {
+                while (scope.isActive) {
                     val healthy = try {
-                        sse.run { event -> applyRealtime(event) }
+                        if (encryptedMode) {
+                            sse.runEncrypted { event -> applyEncryptedRealtime(event) }
+                        } else {
+                            sse.run { event -> applyRealtime(event) }
+                        }
                         true
                     } catch (_: Exception) {
                         false
@@ -188,6 +202,12 @@ class SyncCoordinator(
         syncRequests.tryEmit(user)
     }
 
+    /** Called immediately after E2EE unlock/enable/rotate/reset so queued local edits upload right away. */
+    suspend fun onE2eeUnlocked() {
+        engine.requeueFailed()
+        syncRequests.tryEmit(true)
+    }
+
     /**
      * The session is checked on arrival and again before each write, since the reads in between
      * suspend and a sign-out can land there (sprint backlog AND-RT-FENCE). The rules live in
@@ -196,6 +216,38 @@ class SyncCoordinator(
     private suspend fun applyRealtime(event: SseClient.TaskEvent) {
         val ownUser = auth.currentUserId() ?: return
         applyRealtimeEvent(local, event.action, event.record, ownUser, java.time.Instant.now()) {
+            auth.currentUserId() == ownUser
+        }
+    }
+
+    private suspend fun applyEncryptedRealtime(event: SseClient.EncryptedTaskEvent) {
+        val ownUser = auth.currentUserId() ?: return
+        val rec = event.record
+        if (event.action == "delete") {
+            val synthetic = WireTask(
+                id = rec.id,
+                taskId = rec.taskId,
+                owner = rec.owner,
+                deviceId = rec.deviceId,
+                clientUpdatedAt = rec.clientUpdatedAt,
+            )
+            applyRealtimeEvent(local, event.action, synthetic, ownUser, java.time.Instant.now()) {
+                auth.currentUserId() == ownUser
+            }
+            return
+        }
+        val storedKey = e2eeContext?.keyStore?.load(ownUser) ?: run {
+            requestSync(false)
+            return
+        }
+        val wire = try {
+            E2eeWireMapper.decrypt(rec, storedKey.dekBytes())
+        } catch (_: Exception) {
+            // Concurrent rotation or key mismatch: drop event and let runSync refresh vault state.
+            requestSync(false)
+            return
+        }
+        applyRealtimeEvent(local, event.action, wire, ownUser, java.time.Instant.now()) {
             auth.currentUserId() == ownUser
         }
     }
@@ -304,6 +356,8 @@ class SyncCoordinator(
     }
 
     suspend fun signOut() {
+        e2eeContext?.keyStore?.clear()
+        e2eeStateFlow.value = null
         auth.signOut()
         _signedIn.value = false
     }
@@ -320,6 +374,8 @@ class SyncCoordinator(
             } catch (_: AuthManager.NotSignedIn) {
                 null
             }
+            e2eeContext?.keyStore?.clear()
+            e2eeStateFlow.value = null
             _signedIn.value = false
             _sessionExpired.value = false // a run the server refused before this answer arrived may have set it
             return ended
@@ -339,7 +395,7 @@ class SyncCoordinator(
         if (!_signedIn.value) return // signed-out is a silent no-op
         auth.ensureFreshToken()
         val owner = auth.currentUserId() ?: throw PocketBaseApi.Unauthorized(401)
-        RemoteEraser(remote).erase(owner)
+        RemoteEraser(remote, e2ee = e2eeContext).erase(owner)
         db.syncQueueDao().clear()
     }
 
@@ -361,6 +417,8 @@ class SyncCoordinator(
         }
         if (outcome != DeleteAccountOutcome.Deleted) return outcome
         db.syncQueueDao().clear()
+        e2eeContext?.keyStore?.clear()
+        e2eeStateFlow.value = null
         auth.signOut()
         _signedIn.value = false
         if (eraseLocal) {
@@ -368,6 +426,8 @@ class SyncCoordinator(
                 dev.vinny.gsd.store.LocalErase.eraseAll(db)
                 prefs.clearFeedbackDraft()
                 prefs.clearSweepState()
+                e2eeContext?.pinStore?.clear()
+                local.clearEncryptedCursor()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {

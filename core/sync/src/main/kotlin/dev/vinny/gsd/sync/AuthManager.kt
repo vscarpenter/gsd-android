@@ -106,6 +106,11 @@ class AuthManager(
 
     suspend fun signOut() = writes.withLock { tokens.clear() }
 
+    /** Replaces the stored JWT (e.g. fresh session token returned by `/api/gsd/sessions/revoke-others`). */
+    suspend fun replaceToken(token: String) = writes.withLock {
+        if (Jwt.decodePayload(token) != null) tokens.save(token)
+    }
+
     /**
      * Clears the session that a refused sync run started with. [refused] is the token it held then, or null if it
      * held none. A different token in the store belongs to a later sign-in, which this refusal says nothing about,

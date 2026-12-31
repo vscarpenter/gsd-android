@@ -78,6 +78,11 @@ interface SyncLocalStore {
     /** Forget the pull cursor so the next run lists the whole account (spec §8.21). */
     suspend fun clearCursor()
 
+    /** Separate pull cursor for `encrypted_tasks` (plan §4.1). */
+    suspend fun encryptedCursor(): String? = null
+    suspend fun saveEncryptedCursor(cursor: String) {}
+    suspend fun clearEncryptedCursor() {}
+
     /** The pull contract the cursor was written under; 0 for a cursor from a build before contracts. */
     suspend fun pullContractVersion(): Int
     suspend fun savePullContractVersion(version: Int)

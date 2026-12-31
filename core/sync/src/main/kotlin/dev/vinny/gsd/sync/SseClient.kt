@@ -27,8 +27,19 @@ class SseClient(
     class MissingClientId : Exception("PB_CONNECT carried no clientId")
 
     data class TaskEvent(val action: String, val record: WireTask)
+    data class EncryptedTaskEvent(val action: String, val record: EncryptedTaskRecord)
+
+    private val lenient = Json { ignoreUnknownKeys = true }
 
     suspend fun run(onEvent: suspend (TaskEvent) -> Unit) {
+        stream("tasks") { data -> decodeTaskEvent(data)?.let { onEvent(it) } }
+    }
+
+    suspend fun runEncrypted(onEvent: suspend (EncryptedTaskEvent) -> Unit) {
+        stream("encrypted_tasks") { data -> decodeEncryptedTaskEvent(data)?.let { onEvent(it) } }
+    }
+
+    private suspend fun stream(collection: String, onPayload: suspend (String) -> Unit) {
         val request = Request.Builder()
             .url("$baseUrl/api/realtime")
             .header("Accept", "text/event-stream")
@@ -45,18 +56,18 @@ class SseClient(
                     when (event.event) {
                         "PB_CONNECT" -> {
                             val clientId = SseParser.clientId(event) ?: throw MissingClientId()
-                            subscribe(clientId)
+                            subscribe(clientId, collection)
                             subscribed = true
                         }
-                        "tasks" -> if (subscribed) decodeTaskEvent(event.data)?.let { onEvent(it) }
+                        collection -> if (subscribed) onPayload(event.data)
                     }
                 }
             }
         }
     }
 
-    private suspend fun subscribe(clientId: String) = withContext(Dispatchers.IO) {
-        val body = """{"clientId":"$clientId","subscriptions":["tasks"]}"""
+    private suspend fun subscribe(clientId: String, collection: String) = withContext(Dispatchers.IO) {
+        val body = """{"clientId":"$clientId","subscriptions":["$collection"]}"""
         val builder = Request.Builder()
             .url("$baseUrl/api/realtime")
             .post(body.toRequestBody("application/json".toMediaType()))
@@ -72,6 +83,17 @@ class SseClient(
             val action = obj["action"]?.jsonPrimitive?.content ?: return null
             val record = obj["record"]?.let { WireJson.decodeOrNull(it) } ?: return null
             TaskEvent(action, record)
+        } catch (_: Exception) {
+            null
+        }
+
+    private fun decodeEncryptedTaskEvent(data: String): EncryptedTaskEvent? =
+        try {
+            val obj = Json.parseToJsonElement(data).jsonObject
+            val action = obj["action"]?.jsonPrimitive?.content ?: return null
+            val recordEl = obj["record"] ?: return null
+            val record = lenient.decodeFromJsonElement(EncryptedTaskRecord.serializer(), recordEl)
+            EncryptedTaskEvent(action, record)
         } catch (_: Exception) {
             null
         }

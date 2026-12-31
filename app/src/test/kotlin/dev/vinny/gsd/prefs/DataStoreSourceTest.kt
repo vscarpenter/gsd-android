@@ -39,7 +39,7 @@ class DataStoreSourceTest {
         val stores = sources.walkTopDown().filter { it.extension == "kt" }
             .flatMap { file -> delegates(file.readText()).map { file.name to it } }
             .toList()
-        assertEquals(3, stores.size, "expected the prefs, auth, and widget stores: $stores")
+        assertEquals(4, stores.size, "expected the prefs, auth, e2ee, and widget stores: $stores")
         assertEquals(emptyList(), stores.filter { "corruptionHandler = resetOnCorruption" !in it.second }.map { it.first })
     }
 }

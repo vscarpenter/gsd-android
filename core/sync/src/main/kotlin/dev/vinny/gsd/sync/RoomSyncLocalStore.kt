@@ -21,7 +21,11 @@ import java.util.UUID
  * deliberately outside the TaskStore mutation path so nothing re-stamps
  * updatedAt or enqueues sync for a pulled record.
  */
-class RoomSyncLocalStore(private val db: GsdDatabase) : SyncLocalStore {
+class RoomSyncLocalStore(
+    private val db: GsdDatabase,
+    private val getEncryptedCursor: suspend () -> String? = { null },
+    private val putEncryptedCursor: suspend (String?) -> Unit = {},
+) : SyncLocalStore {
 
     override suspend fun activeTasks(): List<Task> = db.taskDao().all().map { it.toTask() }
 
@@ -61,7 +65,14 @@ class RoomSyncLocalStore(private val db: GsdDatabase) : SyncLocalStore {
 
     override suspend fun clearCursor() {
         db.syncMetadataDao().upsert(metadata().copy(cursor = null))
+        putEncryptedCursor(null)
     }
+
+    override suspend fun encryptedCursor(): String? = getEncryptedCursor()
+
+    override suspend fun saveEncryptedCursor(cursor: String) = putEncryptedCursor(cursor)
+
+    override suspend fun clearEncryptedCursor() = putEncryptedCursor(null)
 
     override suspend fun pullContractVersion(): Int = db.syncMetadataDao().get()?.contractVersion ?: 0
 
