@@ -79,6 +79,7 @@ fun SettingsScreen(
     val fetchTitles by container.prefs.fetchShareTitles.collectAsStateWithLifecycle(initialValue = false)
     val archiveSettings by container.db.archiveSettingsDao().observe()
         .collectAsStateWithLifecycle(initialValue = null)
+    val e2eeState by container.e2eeController.state.collectAsStateWithLifecycle()
 
     var pendingImport by remember { mutableStateOf<android.net.Uri?>(null) }
     var eraseOpen by remember { mutableStateOf(false) }
@@ -203,10 +204,22 @@ fun SettingsScreen(
     }
 
     pendingImport?.let { uri ->
+        val replaceBlocked = e2eeState?.pausesSync == true
         AlertDialog(
             onDismissRequest = { pendingImport = null },
             title = { Text(stringResource(R.string.import_mode_title), style = GsdType.cardTitle) },
-            text = { Text(stringResource(R.string.import_mode_body), style = GsdType.body, color = gsd.ink2) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.import_mode_body), style = GsdType.body, color = gsd.ink2)
+                    if (replaceBlocked) {
+                        Text(
+                            stringResource(R.string.e2ee_replace_import_blocked),
+                            style = GsdType.metadata,
+                            color = gsd.ochreInk,
+                        )
+                    }
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     pendingImport = null
@@ -216,12 +229,15 @@ fun SettingsScreen(
                 }) { Text(stringResource(R.string.import_merge)) }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    pendingImport = null
-                    container.appScope.launch {
-                        importBackup(container.importApplier, container.settingsMessages, appContext, uri, ImportMode.REPLACE)
-                    }
-                }) { Text(stringResource(R.string.import_replace)) }
+                TextButton(
+                    onClick = {
+                        pendingImport = null
+                        container.appScope.launch {
+                            importBackup(container.importApplier, container.settingsMessages, appContext, uri, ImportMode.REPLACE)
+                        }
+                    },
+                    enabled = !replaceBlocked,
+                ) { Text(stringResource(R.string.import_replace)) }
             },
         )
     }

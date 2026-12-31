@@ -152,12 +152,15 @@ fun MatrixScreen(
                         .collectAsStateWithLifecycle(initialValue = 0)
                     val failedItems by container.syncCoordinator.failedCount
                         .collectAsStateWithLifecycle(initialValue = 0)
+                    val e2eeState by container.e2eeController.state.collectAsStateWithLifecycle()
                     SyncStatusChip(
                         SyncChipState(
                             signedIn = signedIn,
                             syncing = syncing,
                             pending = pending,
                             failed = failedItems,
+                            e2eeLocked = e2eeState?.pausesSync == true && e2eeState?.isSecurityAlarm == false,
+                            e2eeAlarm = e2eeState?.isSecurityAlarm == true,
                         ),
                     )
                 },

@@ -39,4 +39,34 @@ object BoundedListing {
         if (all.size != expectedTotal) throw RemoteListingIncomplete("listed ${all.size} of $expectedTotal")
         return all
     }
+
+    suspend fun collectEncrypted(
+        cursor: String,
+        fetch: suspend (page: Int, cursor: String) -> EncryptedTaskListPage,
+        onPage: suspend (EncryptedTaskListPage) -> Unit = {},
+    ): List<EncryptedTaskRecord> {
+        val all = mutableListOf<EncryptedTaskRecord>()
+        val seen = HashSet<String>()
+        var expectedTotal: Int? = null
+        var page = 1
+        while (true) {
+            val result = fetch(page, cursor)
+            if (result.totalItems > MAX_REMOTE_TASKS) throw RemoteListingIncomplete("totalItems ${result.totalItems} exceeds cap $MAX_REMOTE_TASKS")
+            if (result.page != page) throw RemoteListingIncomplete("expected page $page, got ${result.page}")
+            if (expectedTotal != null && result.totalItems != expectedTotal) throw RemoteListingIncomplete("totalItems changed mid-listing")
+            expectedTotal = result.totalItems
+            val isLast = result.page >= result.totalPages
+            if (result.items.isEmpty() && !isLast) throw RemoteListingIncomplete("empty page $page before the last page")
+            result.items.forEach { rec ->
+                if (!seen.add(rec.taskId)) throw RemoteListingIncomplete("duplicate task_id ${rec.taskId}")
+            }
+            all += result.items
+            if (all.size > MAX_REMOTE_TASKS) throw RemoteListingIncomplete("materialized ${all.size} exceeds cap")
+            onPage(result)
+            if (isLast) break
+            page++
+        }
+        if (all.size != expectedTotal) throw RemoteListingIncomplete("listed ${all.size} of $expectedTotal")
+        return all
+    }
 }

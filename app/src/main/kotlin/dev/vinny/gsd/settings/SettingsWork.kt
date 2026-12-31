@@ -11,6 +11,7 @@ import dev.vinny.gsd.store.BackupAssembler
 import dev.vinny.gsd.store.ImportApplier
 import dev.vinny.gsd.store.ImportMode
 import dev.vinny.gsd.store.LocalErase
+import dev.vinny.gsd.sync.E2eeEraseBlockedException
 import java.io.IOException
 import java.time.Instant
 import kotlin.coroutines.cancellation.CancellationException
@@ -89,6 +90,9 @@ internal suspend fun eraseEverything(container: AppContainer, context: Context) 
             container.syncCoordinator.eraseRemote(container.api)
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (_: E2eeEraseBlockedException) {
+            container.settingsMessages.send(context.getString(R.string.e2ee_erase_blocked))
+            return
         } catch (error: Exception) {
             Log.w(TAG, "remote erase failed: ${error.javaClass.simpleName}")
             container.settingsMessages.send(context.getString(R.string.erase_remote_failed))
@@ -98,4 +102,6 @@ internal suspend fun eraseEverything(container: AppContainer, context: Context) 
     LocalErase.eraseAll(container.db)
     container.prefs.clearFeedbackDraft()
     container.prefs.clearSweepState()
+    container.prefs.setEncryptedCursor(null)
+    container.e2eeController.onEraseLocal()
 }

@@ -20,7 +20,7 @@ This app joins three shipped clients that share one self-hosted PocketBase backe
 - **Frictionless capture.** Type `!! ship the deck #work` and the task lands in Do First, tagged. Share a link from any app straight onto the board.
 - **Depth under a calm surface.** Recurrence, subtasks, dependency graphs with cycle detection, time tracking, snooze, smart views, and an honest analytics dashboard. No streaks, no badges. Saved keeps reading and reference out of the matrix. Tasks that come due soon can escalate, and one tap marks them urgent.
 - **Reminders.** Alarm-scheduled notifications with Complete and Snooze actions, quiet hours, all-day reminders at 9 AM, and reboot recovery. They arrive on time when you allow exact alarms.
-- **Optional sync.** Last-write-wins sync with the shared backend over REST and server-sent events. Sign in with Google, Apple, or GitHub, and pull down on the Matrix to sync now.
+- **Optional sync.** Last-write-wins sync with the shared backend over REST and server-sent events. Sign in with Google, Apple, or GitHub, and pull down on the Matrix to sync now. Supports optional client-side end-to-end encryption (`GSD-E2EE-v1`, AES-256-GCM + HKDF-SHA256 + PBKDF2-SHA256) with AndroidKeyStore-wrapped DEK storage, biometric/device-credential passphrase recovery, and full DEK rotation when enabled on the server.
 - **At home on Android.** A Today's Focus widget, launcher shortcuts, deep links, predictive back, and a true 2x2 tablet grid with drag-and-drop.
 
 ## Architecture

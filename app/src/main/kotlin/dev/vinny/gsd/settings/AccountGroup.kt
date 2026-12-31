@@ -153,6 +153,7 @@ internal fun AccountGroup(container: AppContainer, onOpenHistory: () -> Unit) {
             }
             ActionRow(R.string.account_sync_now) { container.syncCoordinator.requestSync(true) }
             ActionRow(R.string.account_sync_history, onClick = onOpenHistory)
+            E2eeSection(container)
             // Held until the server answers, so a late answer can't land on another sign-out or sign-in
             ActionRow(R.string.account_sign_out, enabled = !endingSessions) {
                 val unsynced = pending + failed

@@ -154,6 +154,7 @@ fun FieldGuideScreen(modifier: Modifier = Modifier) {
             }
             Section(R.string.guide_privacy, Icons.Outlined.Lock) {
                 Text(stringResource(R.string.guide_privacy_body), style = GsdType.subhead, color = gsd.ink2)
+                Text(stringResource(R.string.guide_privacy_e2ee), style = GsdType.subhead, color = gsd.ink2)
             }
             TextButton(onClick = { openInBrowser(context, AppContainer.SITE_URL) }) {
                 Text(stringResource(R.string.guide_site), style = GsdType.subhead, color = gsd.tint)

@@ -11,10 +11,13 @@ import dev.vinny.gsd.model.FeedbackCategory
 import dev.vinny.gsd.model.FeedbackDraft
 import dev.vinny.gsd.model.Sentiment
 import dev.vinny.gsd.model.SweepReminder
+import dev.vinny.gsd.sync.E2eePin
 import java.time.DateTimeException
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
 
 enum class ThemePref { SYSTEM, LIGHT, DARK }
 
@@ -48,7 +51,11 @@ class GsdPrefs(private val dataStore: DataStore<Preferences>) {
         val sweepReminderEnabled = booleanPreferencesKey("sweepReminderEnabled")
         val sweepReminderWeekday = intPreferencesKey("sweepReminderWeekday")
         val sweepReminderTime = stringPreferencesKey("sweepReminderTime")
+        val e2eeEncryptedCursor = stringPreferencesKey("e2eeEncryptedCursor")
+        val e2eePinJson = stringPreferencesKey("e2eePinJson")
     }
+
+    private val e2eeJson = Json { ignoreUnknownKeys = true }
 
     val lastOwnerId: Flow<String?> = dataStore.data.map { it[Keys.lastOwnerId] }
     val lastOwnerEmail: Flow<String?> = dataStore.data.map { it[Keys.lastOwnerEmail] }
@@ -201,6 +208,33 @@ class GsdPrefs(private val dataStore: DataStore<Preferences>) {
             prefs.remove(Keys.sweepReminderEnabled)
             prefs.remove(Keys.sweepReminderWeekday)
             prefs.remove(Keys.sweepReminderTime)
+        }
+    }
+
+    suspend fun encryptedCursor(): String? = dataStore.data.first()[Keys.e2eeEncryptedCursor]
+
+    suspend fun setEncryptedCursor(cursor: String?) {
+        dataStore.edit { prefs ->
+            if (cursor == null) prefs.remove(Keys.e2eeEncryptedCursor) else prefs[Keys.e2eeEncryptedCursor] = cursor
+        }
+    }
+
+    suspend fun e2eePin(): E2eePin? {
+        val raw = dataStore.data.first()[Keys.e2eePinJson] ?: return null
+        return try {
+            e2eeJson.decodeFromString(E2eePin.serializer(), raw)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    suspend fun setE2eePin(pin: E2eePin?) {
+        dataStore.edit { prefs ->
+            if (pin == null) {
+                prefs.remove(Keys.e2eePinJson)
+            } else {
+                prefs[Keys.e2eePinJson] = e2eeJson.encodeToString(E2eePin.serializer(), pin)
+            }
         }
     }
 }

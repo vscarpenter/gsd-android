@@ -81,12 +81,55 @@ class AppContainer(context: Context) {
     val authManager: dev.vinny.gsd.sync.AuthManager =
         dev.vinny.gsd.sync.AuthManager(api, tokenStore, clock)
 
-    val syncLocal: dev.vinny.gsd.sync.RoomSyncLocalStore = dev.vinny.gsd.sync.RoomSyncLocalStore(db)
+    val syncLocal: dev.vinny.gsd.sync.RoomSyncLocalStore = dev.vinny.gsd.sync.RoomSyncLocalStore(
+        db = db,
+        getEncryptedCursor = { prefs.encryptedCursor() },
+        putEncryptedCursor = { prefs.setEncryptedCursor(it) },
+    )
+
+    val e2eeKeyStore: dev.vinny.gsd.sync.E2eeKeyStore =
+        dev.vinny.gsd.auth.KeystoreE2eeKeyStore(context.applicationContext)
+
+    val e2eePinStore: dev.vinny.gsd.sync.E2eePinStore =
+        dev.vinny.gsd.auth.PrefsE2eePinStore(prefs)
+
+    val deviceOwnerAuth: dev.vinny.gsd.sync.DeviceOwnerAuth =
+        dev.vinny.gsd.auth.FrameworkDeviceOwnerAuth(context.applicationContext)
+
+    private val e2eeStateFlow = kotlinx.coroutines.flow.MutableStateFlow<dev.vinny.gsd.sync.E2eeState?>(null)
+
+    val e2eeContext: dev.vinny.gsd.sync.SyncE2eeContext = dev.vinny.gsd.sync.SyncE2eeContext(
+        remote = api,
+        keyStore = e2eeKeyStore,
+        pinStore = e2eePinStore,
+        onStateEvaluated = { e2eeStateFlow.value = it },
+    )
+
+    val e2eeVaultManager: dev.vinny.gsd.sync.E2eeVaultManager = dev.vinny.gsd.sync.E2eeVaultManager(
+        remote = api,
+        keyStore = e2eeKeyStore,
+        pinStore = e2eePinStore,
+        deviceIdProvider = { syncLocal.deviceId() },
+        ownerIdProvider = { authManager.currentUserId() },
+        clock = clock,
+        onNewSessionToken = { authManager.replaceToken(it) },
+    )
+
+    val e2eeController: dev.vinny.gsd.sync.E2eeController = dev.vinny.gsd.sync.E2eeController(
+        manager = e2eeVaultManager,
+        deviceOwnerAuth = deviceOwnerAuth,
+        stateFlow = e2eeStateFlow,
+        onUnlockedSync = {
+            if (::syncCoordinator.isInitialized) syncCoordinator.onE2eeUnlocked()
+        },
+    )
 
     val syncEngine: dev.vinny.gsd.sync.SyncEngine =
         dev.vinny.gsd.sync.SyncEngine(
-            api, syncLocal, clock, ownerId = { authManager.currentUserId() },
+            api, syncLocal, clock,
             onResurrectFailed = { Log.w("GsdSync", "resurrect on sight failed: ${it.javaClass.simpleName}") },
+            e2ee = e2eeContext,
+            ownerId = { authManager.currentUserId() },
         )
 
     val sseClient: dev.vinny.gsd.sync.SseClient =
@@ -98,6 +141,8 @@ class AppContainer(context: Context) {
     fun startSync(scope: kotlinx.coroutines.CoroutineScope, context: Context) {
         syncCoordinator = dev.vinny.gsd.sync.SyncCoordinator(
             context, syncEngine, authManager, tokenStore, db, syncLocal, sseClient, scope, prefs,
+            e2eeContext = e2eeContext,
+            e2eeStateFlow = e2eeStateFlow,
         )
         syncCoordinator.lastOwnerId = { prefs.lastOwnerId.first() }
         syncCoordinator.onOwnerConfirmed = { result ->

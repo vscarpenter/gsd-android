@@ -16,7 +16,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 data class SyncResult(
-    val status: String, // success | partial | error
+    val status: String, // success | partial | error | paused
     val pushed: Int,
     val pulled: Int,
     val conflicts: Int,
@@ -24,13 +24,15 @@ data class SyncResult(
     val error: String? = null,
     /** True when the run did nothing because no owner was signed in. */
     val notSignedIn: Boolean = false,
+    /** Evaluated E2EE state when E2EE support is attached. */
+    val e2eeState: E2eeState? = null,
 ) {
     /**
      * The run pulled, pushed, and reconciled without an error, though some pushes may still be failing
      * ("partial"). Work that must see data at least as fresh as the server, such as the auto-archive
-     * sweep, waits for a clean run (parity backlog B-46).
+     * sweep, waits for a clean run (parity backlog B-46). Never true when E2EE paused sync.
      */
-    val clean: Boolean get() = error == null
+    val clean: Boolean get() = error == null && (e2eeState == null || !e2eeState.pausesSync)
 }
 
 class MalformedRemoteVersion : Exception("Remote task version is missing or malformed")
@@ -56,9 +58,15 @@ class SyncEngine(
     private val throttleMs: Long = 100,
     /** A resurrect-on-sight step that failed but didn't fail the run (§9.4). The engine has no logger, so the app logs it. */
     private val onResurrectFailed: (Exception) -> Unit = {},
+    private val e2ee: SyncE2eeContext? = null,
     // Last, so a trailing lambda at a call site stays the owner
     private val ownerId: suspend () -> String? = { null },
 ) {
+    private class ActiveE2eeSession(
+        val remote: E2eeRemote,
+        val vault: VaultRecord,
+        val dek: ByteArray,
+    )
     companion object {
         /**
          * Bump when a build first reads a new synced field, in step with the web's
@@ -81,18 +89,50 @@ class SyncEngine(
         var pushFailures = 0
         var error: String? = null
         var notSignedIn = false
+        var evaluatedE2ee: E2eeState? = null
         try {
             val owner = ownerId() ?: throw NotSignedIn()
-            val pullOutcome = pull(owner)
+            var activeE2ee: ActiveE2eeSession? = null
+            if (e2ee != null) {
+                val statusResp = e2ee.remote.fetchVaultStatus()
+                val pin = e2ee.pinStore.load(owner)
+                val storedKey = e2ee.keyStore.load(owner)
+                val state = E2eeStateEvaluator.evaluate(owner, statusResp, pin, storedKey)
+                evaluatedE2ee = state
+                e2ee.onStateEvaluated?.invoke(state)
+                if (state.pausesSync) {
+                    return@withLock SyncResult(
+                        status = "paused",
+                        pushed = 0,
+                        pulled = 0,
+                        conflicts = 0,
+                        failedItems = local.failedQueue().size,
+                        error = null,
+                        notSignedIn = false,
+                        e2eeState = state,
+                    )
+                }
+                if (state is E2eeState.Active) {
+                    val existingPin = e2ee.pinStore.load(owner)
+                    if (existingPin == null || existingPin.vaultVersion != state.vault.vaultVersion || existingPin.keyVersion != state.vault.keyVersion) {
+                        e2ee.pinStore.save(
+                            E2eePin(owner, state.vault.vaultUuid, state.vault.vaultVersion, state.vault.keyVersion),
+                        )
+                    }
+                    activeE2ee = ActiveE2eeSession(e2ee.remote, state.vault, checkNotNull(storedKey).dekBytes())
+                }
+            }
+
+            val pullOutcome = pull(owner, activeE2ee)
             pulled = pullOutcome.pulled
             conflicts = pullOutcome.conflicts
-            pulled += resurrectOnSightOrReport(owner)
+            pulled += resurrectOnSightOrReport(owner, activeE2ee)
 
-            val pushOutcome = push(owner)
+            val pushOutcome = push(owner, activeE2ee)
             pushed = pushOutcome.first
             pushFailures = pushOutcome.second
 
-            reconcileDeletions(owner)
+            reconcileDeletions(owner, activeE2ee)
             // The one-time full pull is spent only by a run that finished. A refused token lists as an empty
             // account, and that run can't get this far: with rows to repair, reconcile asks the server who the
             // token belongs to and stops. Stamped at the end of the pull, a guest's empty listing spent it.
@@ -104,7 +144,12 @@ class SyncEngine(
             error = failure.message ?: failure.javaClass.simpleName
             // A token the server rejects is a dead session, however long before it expires (review S1).
             // That's a 401. A 403 ends the run and keeps the session (spec §10.3).
-            notSignedIn = failure is NotSignedIn || (failure as? PocketBaseApi.Unauthorized)?.endsSession == true
+            val endsSession = (failure as? PocketBaseApi.Unauthorized)?.endsSession == true
+            if (endsSession) {
+                // Wipe DEK on 401 while preserving TOFU pin (plan §4.2).
+                e2ee?.keyStore?.clear()
+            }
+            notSignedIn = failure is NotSignedIn || endsSession
         }
         val failedCount = local.failedQueue().size
         val status = when {
@@ -112,7 +157,7 @@ class SyncEngine(
             pushFailures > 0 || failedCount > 0 -> "partial"
             else -> "success"
         }
-        val result = SyncResult(status, pushed, pulled, conflicts, failedCount, error, notSignedIn)
+        val result = SyncResult(status, pushed, pulled, conflicts, failedCount, error, notSignedIn, evaluatedE2ee)
         local.insertHistory(
             SyncHistoryEntry(
                 timestamp = startedAt.toEpochMilli(),
@@ -138,45 +183,64 @@ class SyncEngine(
         if (ownerId() != owner) throw StaleSyncSession()
     }
 
-    private suspend fun pull(owner: String): PullOutcome {
+    private suspend fun pull(owner: String, activeE2ee: ActiveE2eeSession?): PullOutcome {
         var pulled = 0
         var conflicts = 0
         var maxApplied: Instant? = null
         val now = clock.instant()
-        val stored = local.cursor()
+        val stored = if (activeE2ee != null) local.encryptedCursor() else local.cursor()
         val contract = local.pullContractVersion()
         // A build older than this one stored rows without a field this build reads, behind its cursor: re-pull once and
         // merge, before any push could send that field empty (spec 2026-10-29 §2). The stored version alone decides, so
         // a missing cursor doesn't exempt a device (spec-top-three.md C4-1).
         val backfill = contract < PULL_CONTRACT_VERSION
         val cursor = if (backfill) EPOCH_CURSOR else stored ?: EPOCH_CURSOR
-        BoundedListing.collect(cursor, remote::listTasks) { result ->
-            result.items.forEachIndexed { index, wire ->
-                val existing = local.taskById(wire.taskId)
-                // A task coming back over its tombstone merges into that row, so this device's fields survive (§9.4)
-                val mapped = WireMapper.pull(wire, existing ?: local.buriedTask(wire.taskId)) ?: return@forEachIndexed
-                fence(owner) // resolving a tombstone can remove it, and that's a write to this account's data
-                if (!resolveTombstone(local, mapped.id, mapped.updatedAt, now)) {
-                    return@forEachIndexed // archived/trashed locally, remote not strictly newer (parity spec P§4)
+
+        suspend fun applyPulledWire(wire: WireTask, updatedStamp: String?) {
+            val existing = local.taskById(wire.taskId)
+            // A task coming back over its tombstone merges into that row, so this device's fields survive (§9.4)
+            val mapped = WireMapper.pull(wire, existing ?: local.buriedTask(wire.taskId)) ?: return
+            fence(owner) // resolving a tombstone can remove it, and that's a write to this account's data
+            if (!resolveTombstone(local, mapped.id, mapped.updatedAt, now)) {
+                return // archived/trashed locally, remote not strictly newer (parity spec P§4)
+            }
+            val incoming = mapped.copy(updatedAt = RemoteStamp.capped(mapped.updatedAt, now))
+            val heldOff = RemoteStamp.isPastCeiling(mapped.updatedAt, now) && local.hasQueuedWrite(mapped.id)
+            val merge = merge(contract, existing, incoming, heldOff) ?: return
+            when (merge.action) {
+                PullAction.NONE -> Unit // equal or local newer, outside a backfill (spec §9.3)
+                PullAction.COPY_FIELDS -> {
+                    fence(owner)
+                    local.upsertFromRemote(checkNotNull(existing).withUnreadFields(checkNotNull(merge.row)))
                 }
-                val incoming = mapped.copy(updatedAt = RemoteStamp.capped(mapped.updatedAt, now))
-                val heldOff = RemoteStamp.isPastCeiling(mapped.updatedAt, now) && local.hasQueuedWrite(mapped.id)
-                val merge = merge(contract, existing, incoming, heldOff) ?: return@forEachIndexed
-                when (merge.action) {
-                    PullAction.NONE -> Unit // equal or local newer, outside a backfill (spec §9.3)
-                    PullAction.COPY_FIELDS -> {
-                        fence(owner)
-                        local.upsertFromRemote(checkNotNull(existing).withUnreadFields(checkNotNull(merge.row)))
+                PullAction.INSERT, PullAction.TAKE_REMOTE -> {
+                    if (merge.conflict) conflicts++ // remote won over a local copy, informational (spec §9.7)
+                    fence(owner)
+                    local.upsertFromRemote(incoming)
+                    pulled++
+                    PbDates.parse(updatedStamp)?.let { stamp ->
+                        if (maxApplied == null || stamp.isAfter(maxApplied)) maxApplied = stamp
                     }
-                    PullAction.INSERT, PullAction.TAKE_REMOTE -> {
-                        if (merge.conflict) conflicts++ // remote won over a local copy, informational (spec §9.7)
-                        fence(owner)
-                        local.upsertFromRemote(incoming)
-                        pulled++
-                        PbDates.parse(result.updatedStamps.getOrNull(index))?.let { stamp ->
-                            if (maxApplied == null || stamp.isAfter(maxApplied)) maxApplied = stamp
-                        }
-                    }
+                }
+            }
+        }
+
+        if (activeE2ee != null) {
+            BoundedListing.collectEncrypted(cursor, activeE2ee.remote::listEncryptedTasks) { result ->
+                // Fail-closed: decrypt every record in the page; any decrypt/AAD/padding error throws and
+                // freezes the encrypted cursor without partial advance.
+                val decrypted = result.items.mapIndexed { index, enc ->
+                    val wire = E2eeWireMapper.decrypt(enc, activeE2ee.dek)
+                    wire to result.updatedStamps.getOrNull(index)
+                }
+                for ((wire, stamp) in decrypted) {
+                    applyPulledWire(wire, stamp)
+                }
+            }
+        } else {
+            BoundedListing.collect(cursor, remote::listTasks) { result ->
+                result.items.forEachIndexed { index, wire ->
+                    applyPulledWire(wire, result.updatedStamps.getOrNull(index))
                 }
             }
         }
@@ -184,7 +248,9 @@ class SyncEngine(
         maxApplied?.let { applied ->
             val next = PbDates.cursorAfter(applied)
             // A backfill never moves the cursor back
-            if (!backfill || stored == null || next > stored) local.saveCursor(next)
+            if (!backfill || stored == null || next > stored) {
+                if (activeE2ee != null) local.saveEncryptedCursor(next) else local.saveCursor(next)
+            }
         }
         return PullOutcome(pulled, conflicts, stampsContract = stored == null || backfill)
     }
@@ -202,15 +268,22 @@ class SyncEngine(
      * rule 4). One with a delete queued since it was remembered: that delete is the user's latest act, so the task
      * stays in Trash while the push sends it (AND-RESURRECT-2). Returns how many came back.
      */
-    private suspend fun resurrectOnSight(owner: String): Int {
+    private suspend fun resurrectOnSight(owner: String, activeE2ee: ActiveE2eeSession?): Int {
         val remembered = local.resurrectOnSight()
         if (remembered.isEmpty()) return 0
-        val listing = BoundedListing.collect(EPOCH_CURSOR, remote::listTasks)
+        val listing: List<WireTask> = if (activeE2ee != null) {
+            BoundedListing.collectEncrypted(EPOCH_CURSOR, activeE2ee.remote::listEncryptedTasks)
+                .filter { it.taskId in remembered }
+                .map { E2eeWireMapper.decrypt(it, activeE2ee.dek) }
+        } else {
+            BoundedListing.collect(EPOCH_CURSOR, remote::listTasks)
+                .filter { it.taskId in remembered }
+        }
         remote.confirmIdentity(owner) // a guest listing is empty, and would forget every id (§9.4)
         val now = clock.instant()
         var pulled = 0
         val kept = mutableSetOf<String>()
-        listing.filter { it.taskId in remembered }.forEach { wire ->
+        listing.forEach { wire ->
             if (local.isArchived(wire.taskId)) return@forEach // the archive was the last act, so it stands (SPEC-3 §8.2)
             if (local.hasQueuedDelete(wire.taskId)) {
                 kept += wire.taskId
@@ -235,18 +308,11 @@ class SyncEngine(
         return pulled
     }
 
-    /**
-     * The push runs after the step, so a step that threw used to skip it, and a listing that kept failing blocked
-     * every upload while any id was remembered. Now only a session problem ends the run: a session that ended, a
-     * token the identity check confirmed for another account, which the push would write to, or a dead one, which the
-     * push would spend retries on. The push and reconciliation check identity again themselves. Anything else is
-     * reported and forgets nothing, and the run goes on to push, as web does (AND-RESURRECT-2).
-     */
-    private suspend fun resurrectOnSightOrReport(owner: String): Int = try {
-        resurrectOnSight(owner)
+    private suspend fun resurrectOnSightOrReport(owner: String, activeE2ee: ActiveE2eeSession?): Int = try {
+        resurrectOnSight(owner, activeE2ee)
     } catch (failure: Exception) {
         val endsTheRun = failure is CancellationException || failure is StaleSyncSession ||
-            failure is IdentityMismatch || failure is PocketBaseApi.Unauthorized
+            failure is IdentityMismatch || failure is PocketBaseApi.Unauthorized || failure is E2eeCryptoException
         if (endsTheRun) throw failure
         onResurrectFailed(failure)
         0
@@ -286,20 +352,27 @@ class SyncEngine(
     /** [version] is the listed `client_updated_at` as the server wrote it: the guarded route compares it byte for byte. */
     private data class RemoteEntry(val recordId: String, val version: String, val stamp: Instant?, val deviceId: String)
 
-    private suspend fun fetchRemoteIndex(): MutableMap<String, RemoteEntry> =
-        BoundedListing.collect("1970-01-01 00:00:00.000Z", remote::listTasks)
-            .associateTo(mutableMapOf()) { wire ->
-                wire.taskId to RemoteEntry(wire.id, wire.clientUpdatedAt, PbDates.parse(wire.clientUpdatedAt), wire.deviceId)
-            }
+    private suspend fun fetchRemoteIndex(activeE2ee: ActiveE2eeSession?): MutableMap<String, RemoteEntry> =
+        if (activeE2ee != null) {
+            BoundedListing.collectEncrypted(EPOCH_CURSOR, activeE2ee.remote::listEncryptedTasks)
+                .associateTo(mutableMapOf()) { enc ->
+                    enc.taskId to RemoteEntry(enc.id, enc.clientUpdatedAt, PbDates.parse(enc.clientUpdatedAt), enc.deviceId)
+                }
+        } else {
+            BoundedListing.collect(EPOCH_CURSOR, remote::listTasks)
+                .associateTo(mutableMapOf()) { wire ->
+                    wire.taskId to RemoteEntry(wire.id, wire.clientUpdatedAt, PbDates.parse(wire.clientUpdatedAt), wire.deviceId)
+                }
+        }
 
     /** Returns pushed count to permanently-failed-this-drain count. */
-    private suspend fun push(owner: String): Pair<Int, Int> {
+    private suspend fun push(owner: String, activeE2ee: ActiveE2eeSession?): Pair<Int, Int> {
         val pending = local.pendingQueue().sortedBy { it.id }
         // The index is for the queue. With nothing queued, reconciliation's listing is the only one (§9.5).
         if (pending.isEmpty()) return 0 to 0
         val deviceId = local.deviceId()
         val defaultReminder = local.defaultReminderMinutes()
-        val index = fetchRemoteIndex()
+        val index = fetchRemoteIndex(activeE2ee)
         var pushed = 0
         var failures = 0
         var identityConfirmed = false
@@ -358,8 +431,15 @@ class SyncEngine(
                             WireMapper.push(payload, deviceId, owner, offsetDefault, hasCurrentRow = false)
                         }
                         if (remoteEntry != null) {
+                            // Compute +1ms CAS bump BEFORE encrypting so AAD client_updated_at matches the wire column!
                             val sent = RemoteStamp.guardedVersion(wire.clientUpdatedAt, remoteEntry.version)
-                            remote.updateTaskGuarded(remoteEntry.recordId, remoteEntry.version, wire.copy(clientUpdatedAt = sent))
+                            val updatedWire = wire.copy(clientUpdatedAt = sent)
+                            if (activeE2ee != null) {
+                                val encBody = E2eeWireMapper.encrypt(updatedWire, activeE2ee.dek, activeE2ee.vault.keyVersion)
+                                activeE2ee.remote.updateEncryptedTaskGuarded(remoteEntry.recordId, remoteEntry.version, encBody)
+                            } else {
+                                remote.updateTaskGuarded(remoteEntry.recordId, remoteEntry.version, updatedWire)
+                            }
                             index[item.taskId] = RemoteEntry(remoteEntry.recordId, sent, PbDates.parse(sent), wire.deviceId)
                             writtenThisPush[item.taskId] = sent
                             if (sent != wire.clientUpdatedAt) {
@@ -371,11 +451,20 @@ class SyncEngine(
                                 )
                             }
                         } else {
-                            val created = remote.createTask(wire)
-                            index[item.taskId] = RemoteEntry(
-                                created.id, created.clientUpdatedAt, PbDates.parse(created.clientUpdatedAt), created.deviceId,
-                            )
-                            writtenThisPush[item.taskId] = created.clientUpdatedAt
+                            if (activeE2ee != null) {
+                                val encBody = E2eeWireMapper.encrypt(wire, activeE2ee.dek, activeE2ee.vault.keyVersion)
+                                val created = activeE2ee.remote.createEncryptedTask(encBody)
+                                index[item.taskId] = RemoteEntry(
+                                    created.id, created.clientUpdatedAt, PbDates.parse(created.clientUpdatedAt), created.deviceId,
+                                )
+                                writtenThisPush[item.taskId] = created.clientUpdatedAt
+                            } else {
+                                val created = remote.createTask(wire)
+                                index[item.taskId] = RemoteEntry(
+                                    created.id, created.clientUpdatedAt, PbDates.parse(created.clientUpdatedAt), created.deviceId,
+                                )
+                                writtenThisPush[item.taskId] = created.clientUpdatedAt
+                            }
                         }
                         if (payload.notifyBefore == null && current != null && current.notifyBefore == null) {
                             local.settleNotifyBefore(item.taskId, defaultReminder) // the row now matches the server
@@ -397,7 +486,11 @@ class SyncEngine(
                         if (listed != null) {
                             // A delete carries no payload to compare, and the user asked for the record to go. With no
                             // parseable stamp the staleness checks pass, and the raw listed version is the guard (R15).
-                            remote.deleteTaskGuarded(listed.recordId, listed.version)
+                            if (activeE2ee != null) {
+                                activeE2ee.remote.deleteEncryptedTaskGuarded(listed.recordId, listed.version)
+                            } else {
+                                remote.deleteTaskGuarded(listed.recordId, listed.version)
+                            }
                         }
                         index.remove(item.taskId)
                         local.markQueueItemDone(item.id)
@@ -405,8 +498,10 @@ class SyncEngine(
                     }
                 }
                 if (throttleMs > 0) delay(throttleMs)
-            } catch (rateLimit: PocketBaseApi.RateLimited) {
+            } catch (_: PocketBaseApi.RateLimited) {
                 return pushed to failures // abort the whole push loop; items stay pending (spec §9.5)
+            } catch (_: PocketBaseApi.VaultConflict) {
+                return pushed to failures // vault migrated or rotated concurrently; stay pending without spending retries
             } catch (_: PocketBaseApi.VersionConflict) {
                 continue // another device wrote since the listing: the row stays queued, uncharged, and the next sync's LWW decides
             } catch (ended: StaleSyncSession) {
@@ -468,8 +563,8 @@ class SyncEngine(
      * That check waits on the network, so the pending queue is read once more after it: an edit
      * queued meanwhile protects its task (sprint backlog RECONCILE-RECHECK).
      */
-    private suspend fun reconcileDeletions(owner: String) {
-        val remoteIds = fetchRemoteIndex().keys
+    private suspend fun reconcileDeletions(owner: String, activeE2ee: ActiveE2eeSession?) {
+        val remoteIds = fetchRemoteIndex(activeE2ee).keys
         // Tasks before queues: a task and its queue row commit together, so any task in this snapshot
         // has its row visible to the reads below. The other order deletes a task captured in between.
         val active = local.activeTasks()
