@@ -531,7 +531,7 @@ private fun CredentialUnlockDialog(
     val gsd = LocalGsdColors.current
     var useRecovery by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
-    val valid = allowEmpty || input.isNotBlank()
+    val valid = allowEmpty || if (useRecovery) input.isNotBlank() else input.isNotEmpty()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title, style = GsdType.cardTitle) },
@@ -568,8 +568,11 @@ private fun CredentialUnlockDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    val trimmed = input.trim().takeIf { it.isNotEmpty() }
-                    if (useRecovery) onConfirm(null, trimmed) else onConfirm(trimmed, null)
+                    if (useRecovery) {
+                        onConfirm(null, input.trim().takeIf { it.isNotEmpty() })
+                    } else {
+                        onConfirm(input.takeIf { it.isNotEmpty() }, null)
+                    }
                 },
                 enabled = valid,
             ) { Text(confirmLabel) }

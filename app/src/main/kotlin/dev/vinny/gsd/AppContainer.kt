@@ -113,6 +113,9 @@ class AppContainer(context: Context) {
         ownerIdProvider = { authManager.currentUserId() },
         clock = clock,
         onNewSessionToken = { authManager.replaceToken(it) },
+        onPrepareLocalForNewVault = {
+            dev.vinny.gsd.sync.prepareLocalForNewVault(syncLocal, clock.instant().toEpochMilli())
+        },
     )
 
     val e2eeController: dev.vinny.gsd.sync.E2eeController = dev.vinny.gsd.sync.E2eeController(

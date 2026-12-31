@@ -628,10 +628,10 @@
     <string name="e2ee_unlock_body">Enter your encryption passphrase or 56-character Recovery Key to resume encrypted sync.</string>
     <string name="e2ee_resume_body">Leave blank if this device started the migration, or enter your passphrase or Recovery Key to resume encrypting remaining tasks.</string>
     <string name="e2ee_forgot_title">Reset forgotten passphrase</string>
-    <string name="e2ee_forgot_body">Because this device is already unlocked, you can verify with your device screen lock or biometrics to set a new passphrase without losing tasks.</string>
+    <string name="e2ee_forgot_body">Because this device is already unlocked, you can verify with your device biometrics to set a new passphrase without losing tasks.</string>
     <string name="e2ee_forgot_confirm">Verify &amp; set passphrase</string>
     <string name="e2ee_biometric_title">Verify your identity</string>
-    <string name="e2ee_biometric_subtitle">Confirm your screen lock or biometrics before resetting your encryption passphrase.</string>
+    <string name="e2ee_biometric_subtitle">Confirm your biometrics before resetting your encryption passphrase.</string>
     <string name="e2ee_rotate_title">Rotate encryption key</string>
     <string name="e2ee_rotate_body">Generates a brand-new encryption key, re-encrypts all synced tasks, and creates a new Recovery Key. Other devices will need to unlock with your new passphrase or Recovery Key.</string>
     <string name="e2ee_rotate_revoke_others">Sign out other devices after rotation</string>

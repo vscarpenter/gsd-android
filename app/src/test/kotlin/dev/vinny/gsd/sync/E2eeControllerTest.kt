@@ -25,11 +25,13 @@ private class StubDeviceOwnerAuth(
 private class MinimalE2eeRemote : E2eeRemote {
     var status = VaultStatusResponse(hasVault = false, enrollEnabled = true, accountMode = "legacy_opt_in", vault = null)
     var patchCalls = 0
+    var createVaultState = "active"
+    var failMigrationUpload = false
 
     override suspend fun fetchVaultStatus(): VaultStatusResponse = status
     override suspend fun createVault(req: VaultCreateRequest): VaultRecord {
         val v = VaultRecord(
-            id = "v1", user = "u1", vaultUuid = req.vaultUuid, state = "active",
+            id = "v1", user = "u1", vaultUuid = req.vaultUuid, state = createVaultState,
             vaultVersion = 1, keyVersion = 1, passphraseVersion = 1, recoveryVersion = 1,
             kdf = req.kdf, kdfParams = req.kdfParams, kdfSalt = req.kdfSalt,
             recoverySalt = req.recoverySalt, vaultAuthSalt = req.vaultAuthSalt,
@@ -53,9 +55,40 @@ private class MinimalE2eeRemote : E2eeRemote {
         status = status.copy(vault = next)
         return next
     }
-    override suspend fun resetVault(req: VaultResetRequest): VaultRecord = error("unused")
-    override suspend fun fetchMigrationSource(page: Int, perPage: Int): MigrationSourcePage = error("unused")
-    override suspend fun uploadMigrationBatch(req: MigrateBatchRequest) = error("unused")
+    override suspend fun resetVault(req: VaultResetRequest): VaultRecord {
+        val v = VaultRecord(
+            id = "v_reset", user = "u1", vaultUuid = req.vault.vaultUuid, state = "active",
+            vaultVersion = 1, keyVersion = 1, passphraseVersion = 1, recoveryVersion = 1,
+            kdf = req.vault.kdf, kdfParams = req.vault.kdfParams, kdfSalt = req.vault.kdfSalt,
+            recoverySalt = req.vault.recoverySalt, vaultAuthSalt = req.vault.vaultAuthSalt,
+            wrappedDekPassphrase = req.vault.wrappedDekPassphrase,
+            wrappedDekRecovery = req.vault.wrappedDekRecovery,
+            vaultAuthHash = req.vault.vaultAuthHash,
+        )
+        status = status.copy(hasVault = true, vault = v)
+        return v
+    }
+    override suspend fun fetchMigrationSource(page: Int, perPage: Int): MigrationSourcePage {
+        return MigrationSourcePage(
+            page = 1,
+            perPage = perPage,
+            totalItems = 1,
+            totalPages = 1,
+            items = listOf(
+                WireTask(
+                    id = "pb_1",
+                    taskId = "t1",
+                    owner = "u1",
+                    title = "Existing task",
+                    clientUpdatedAt = "2026-12-31 12:00:00.000Z",
+                    deviceId = "dev-1",
+                ),
+            ),
+        )
+    }
+    override suspend fun uploadMigrationBatch(req: MigrateBatchRequest) {
+        if (failMigrationUpload) throw java.io.IOException("transient network failure")
+    }
     override suspend fun finalizeMigration(): FinalizeMigrationResponse = error("unused")
     override suspend fun abortMigration() = error("unused")
     override suspend fun startRotation(req: RotationStartRequest): RotationStartResponse = error("unused")
@@ -107,5 +140,65 @@ class E2eeControllerTest {
         assertEquals(1, remote.patchCalls)
         val active = assertIs<E2eeState.Active>(controller.state.value)
         assertEquals(2, active.vault.passphraseVersion)
+    }
+
+    @Test
+    fun interruptedEnrollmentStillSurfacesRecoveryKeyAndTransitionsToMigrating() = runTest {
+        val remote = MinimalE2eeRemote().apply {
+            createVaultState = "migrating"
+            failMigrationUpload = true
+        }
+        val keyStore = InMemoryE2eeKeyStore()
+        val pinStore = InMemoryE2eePinStore()
+        val auth = StubDeviceOwnerAuth()
+        val stateFlow = MutableStateFlow<E2eeState?>(null)
+
+        val manager = E2eeVaultManager(remote, keyStore, pinStore, { "dev-1" }, { "u1" })
+        val controller = E2eeController(manager, auth, stateFlow) {}
+
+        assertFalse(controller.enableAndMigrate("initial-passphrase-1234"))
+        assertNotNull(controller.errorMessage.value)
+        val recovery = controller.generatedRecoveryKey.value
+        assertNotNull(recovery, "Recovery Key must be preserved even if migration upload fails after vault creation")
+        assertTrue(recovery.startsWith("GSD1-"))
+        assertIs<E2eeState.Migrating>(controller.state.value)
+    }
+
+    @Test
+    fun resetVaultPreparesLocalTasksBeforeActivatingNewVaultKey() = runTest {
+        val remote = MinimalE2eeRemote()
+        val keyStore = InMemoryE2eeKeyStore()
+        val pinStore = InMemoryE2eePinStore()
+        val auth = StubDeviceOwnerAuth()
+        val stateFlow = MutableStateFlow<E2eeState?>(null)
+        var oldVaultUuid: String? = null
+        var keyUuidWhenPrepRan: String? = null
+        var prepCalls = 0
+        var unlockedSyncs = 0
+
+        val manager = E2eeVaultManager(
+            remote = remote,
+            keyStore = keyStore,
+            pinStore = pinStore,
+            deviceIdProvider = { "dev-1" },
+            ownerIdProvider = { "u1" },
+            onPrepareLocalForNewVault = {
+                prepCalls++
+                keyUuidWhenPrepRan = keyStore.load("u1")?.vaultUuid
+            },
+        )
+        val controller = E2eeController(manager, auth, stateFlow) { unlockedSyncs++ }
+
+        assertTrue(controller.enableAndMigrate("initial-passphrase-1234"))
+        oldVaultUuid = checkNotNull(keyStore.load("u1")).vaultUuid
+        controller.clearRecoveryKey()
+
+        assertTrue(controller.resetVault("brand-new-reset-passphrase"))
+        assertEquals(1, prepCalls)
+        assertEquals(oldVaultUuid, keyUuidWhenPrepRan, "Local prep must run before new vault key is persisted")
+        val newVaultUuid = checkNotNull(keyStore.load("u1")).vaultUuid
+        assertTrue(newVaultUuid != oldVaultUuid)
+        assertNotNull(controller.generatedRecoveryKey.value)
+        assertEquals(2, unlockedSyncs)
     }
 }

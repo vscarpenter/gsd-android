@@ -640,4 +640,59 @@ class E2eeSyncEngineTest {
         assertEquals("active", resetVault.state)
         assertTrue(resetVault.vaultUuid != rotatedVault.vaultUuid)
     }
+
+    @Test
+    fun resetVaultPreservesAndUploadsAlreadySyncedLocalTasks() = runTest {
+        val server = FakeE2eeServer()
+        val remote = FakeRemote()
+        val local = FakeE2eeLocal()
+        val keyStore = InMemoryE2eeKeyStore()
+        val pinStore = InMemoryE2eePinStore()
+
+        val manager = E2eeVaultManager(
+            remote = server,
+            keyStore = keyStore,
+            pinStore = pinStore,
+            deviceIdProvider = { "dev-1" },
+            ownerIdProvider = { "u1" },
+            clock = clock,
+            onPrepareLocalForNewVault = { prepareLocalForNewVault(local, now.toEpochMilli()) },
+        )
+        val engine = SyncEngine(
+            remote = remote,
+            local = local,
+            clock = clock,
+            throttleMs = 0,
+            e2ee = SyncE2eeContext(server, keyStore, pinStore),
+            ownerId = { "u1" },
+        )
+
+        // Start with an active vault and a task that was already synced (no pending queue row).
+        manager.enableAndMigrate("initial-passphrase-1234")
+        val syncedTask = sampleTask(id = "task_synced_before_reset", title = "Keep me after reset")
+        local.upsertFromRemote(syncedTask)
+        local.enqueueUpdate(syncedTask, now.toEpochMilli())
+        val firstSync = engine.runSync(triggeredByUser = true)
+        assertEquals("success", firstSync.status)
+        assertEquals(1, server.encrypted.size)
+        assertTrue(local.pendingQueue().isEmpty())
+        local.saveEncryptedCursor("2026-12-31 12:00:00.001Z")
+
+        // Reset the vault (server wipes encrypted_tasks) and sync immediately.
+        val (freshVault, recoveryKey) = manager.resetVault("new-reset-passphrase-5678")
+        assertEquals("active", freshVault.state)
+        assertTrue(recoveryKey.startsWith("GSD1-"))
+        assertNull(local.encryptedCursor())
+        assertTrue(local.pendingQueue().any { it.taskId == syncedTask.id })
+
+        val postResetSync = engine.runSync(triggeredByUser = true)
+        assertEquals("success", postResetSync.status)
+        assertEquals(1, postResetSync.pushed)
+        assertNotNull(local.taskById(syncedTask.id), "Previously synced task must survive vault reset")
+        assertEquals(1, server.encrypted.size, "Local task must upload to the new vault")
+
+        val newDek = checkNotNull(keyStore.load("u1")).dekBytes()
+        val decrypted = E2eeWireMapper.decrypt(server.encrypted.values.single(), newDek)
+        assertEquals("Keep me after reset", decrypted.title)
+    }
 }

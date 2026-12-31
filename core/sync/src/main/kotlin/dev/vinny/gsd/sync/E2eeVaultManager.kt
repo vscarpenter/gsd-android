@@ -1,11 +1,29 @@
 package dev.vinny.gsd.sync
 
+import dev.vinny.gsd.store.SyncOp
 import java.time.Clock
 import java.util.UUID
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 class E2eeVaultOperationException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/**
+ * Clears the stale encrypted pull cursor, requeues any failed writes, and enqueues every active
+ * local task not already protected by a non-delete queue row so [SyncEngine.reconcileDeletions]
+ * uploads local tasks to a newly reset vault instead of deleting them locally.
+ */
+suspend fun prepareLocalForNewVault(local: SyncLocalStore, nowMs: Long) {
+    local.clearEncryptedCursor()
+    local.requeueFailed()
+    val protectedIds = local.pendingQueue()
+        .filter { it.operation != SyncOp.DELETE }
+        .map { it.taskId }
+        .toSet()
+    local.activeTasks()
+        .filter { it.id !in protectedIds }
+        .forEach { local.enqueueUpdate(it, nowMs) }
+}
 
 /**
  * Full client-side `GSD-E2EE-v1` vault lifecycle manager (pure JVM, zero Android imports):
@@ -21,6 +39,7 @@ class E2eeVaultManager(
     private val ownerIdProvider: suspend () -> String?,
     private val clock: Clock = Clock.systemUTC(),
     private val onNewSessionToken: (suspend (String) -> Unit)? = null,
+    private val onPrepareLocalForNewVault: (suspend () -> Unit)? = null,
 ) {
     private val exportJson = Json { prettyPrint = true; encodeDefaults = true }
 
@@ -48,6 +67,7 @@ class E2eeVaultManager(
     suspend fun enableAndMigrate(
         passphrase: String,
         recoveryKeyRaw: ByteArray? = null,
+        onRecoveryKeyReady: ((String) -> Unit)? = null,
         onProgress: (suspend (E2eeProgress) -> Unit)? = null,
     ): Pair<VaultRecord, String> {
         requirePassphraseLength(passphrase)
@@ -109,6 +129,9 @@ class E2eeVaultManager(
                 deviceId = deviceId,
             ),
         )
+        // Surface the recovery key immediately once the vault exists on the server so an
+        // interrupted migration cannot leave the account encrypted with an unseen recovery key.
+        onRecoveryKeyReady?.invoke(formattedRecovery)
         persistUnlockedKey(ownerId, vault, dek)
 
         if (vault.state == "migrating") {
@@ -233,6 +256,7 @@ class E2eeVaultManager(
     suspend fun rotateDek(
         newPassphrase: String,
         revokeOtherSessions: Boolean = false,
+        onRecoveryKeyReady: ((String) -> Unit)? = null,
         onProgress: (suspend (E2eeProgress) -> Unit)? = null,
     ): Pair<VaultRecord, String> {
         requirePassphraseLength(newPassphrase)
@@ -322,6 +346,7 @@ class E2eeVaultManager(
             )
         }
 
+        onRecoveryKeyReady?.invoke(formattedRecovery)
         persistUnlockedKey(ownerId, finalVault, newDek)
         if (revokeOtherSessions) {
             val refreshed = remote.revokeOtherSessions()
@@ -350,7 +375,10 @@ class E2eeVaultManager(
         return aborted
     }
 
-    suspend fun resetVault(newPassphrase: String): Pair<VaultRecord, String> {
+    suspend fun resetVault(
+        newPassphrase: String,
+        onRecoveryKeyReady: ((String) -> Unit)? = null,
+    ): Pair<VaultRecord, String> {
         requirePassphraseLength(newPassphrase)
         val ownerId = requireOwner()
 
@@ -388,6 +416,10 @@ class E2eeVaultManager(
                 ),
             ),
         )
+        onRecoveryKeyReady?.invoke(formattedRecovery)
+        // Prepare local tasks/cursor BEFORE activating the new vault key so no concurrent sync
+        // can run reconcileDeletions() against the emptied server collection while tasks are unqueued.
+        onPrepareLocalForNewVault?.invoke()
         persistUnlockedKey(ownerId, freshVault, dek)
         return freshVault to formattedRecovery
     }
@@ -397,6 +429,7 @@ class E2eeVaultManager(
         val status = remote.fetchVaultStatus()
         val vault = status.vault ?: throw E2eeVaultOperationException("No encryption vault found on server.")
         val dek = unwrapDekWithCredential(ownerId, vault, passphrase, recoveryKey)
+        onPrepareLocalForNewVault?.invoke()
         persistUnlockedKey(ownerId, vault, dek)
         return vault
     }

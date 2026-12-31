@@ -65,10 +65,25 @@ class E2eeController(
     }
 
     suspend fun enableAndMigrate(passphrase: String): Boolean = runAction {
-        val (_, recoveryKey) = manager.enableAndMigrate(passphrase) { _progress.value = it }
-        _generatedRecoveryKey.value = recoveryKey
-        stateFlow.value = manager.refreshStatus()
-        onUnlockedSync()
+        var recoveryReady = false
+        try {
+            val (_, recoveryKey) = manager.enableAndMigrate(
+                passphrase = passphrase,
+                onRecoveryKeyReady = {
+                    recoveryReady = true
+                    _generatedRecoveryKey.value = it
+                },
+                onProgress = { _progress.value = it },
+            )
+            _generatedRecoveryKey.value = recoveryKey
+            stateFlow.value = manager.refreshStatus()
+            onUnlockedSync()
+        } catch (err: Exception) {
+            if (recoveryReady && err !is CancellationException) {
+                runCatching { stateFlow.value = manager.refreshStatus() }
+            }
+            throw err
+        }
     }
 
     suspend fun resumeMigration(passphrase: String? = null, recoveryKey: String? = null): Boolean = runAction {
@@ -125,10 +140,26 @@ class E2eeController(
     }
 
     suspend fun rotateDek(newPassphrase: String, revokeOtherSessions: Boolean): Boolean = runAction {
-        val (_, recoveryKey) = manager.rotateDek(newPassphrase, revokeOtherSessions) { _progress.value = it }
-        _generatedRecoveryKey.value = recoveryKey
-        stateFlow.value = manager.refreshStatus()
-        onUnlockedSync()
+        var recoveryReady = false
+        try {
+            val (_, recoveryKey) = manager.rotateDek(
+                newPassphrase = newPassphrase,
+                revokeOtherSessions = revokeOtherSessions,
+                onRecoveryKeyReady = {
+                    recoveryReady = true
+                    _generatedRecoveryKey.value = it
+                },
+                onProgress = { _progress.value = it },
+            )
+            _generatedRecoveryKey.value = recoveryKey
+            stateFlow.value = manager.refreshStatus()
+            onUnlockedSync()
+        } catch (err: Exception) {
+            if (recoveryReady && err !is CancellationException) {
+                runCatching { stateFlow.value = manager.refreshStatus() }
+            }
+            throw err
+        }
     }
 
     suspend fun abortRotation(): Boolean = runAction {
@@ -138,10 +169,24 @@ class E2eeController(
     }
 
     suspend fun resetVault(newPassphrase: String): Boolean = runAction {
-        val (_, recoveryKey) = manager.resetVault(newPassphrase)
-        _generatedRecoveryKey.value = recoveryKey
-        stateFlow.value = manager.refreshStatus()
-        onUnlockedSync()
+        var recoveryReady = false
+        try {
+            val (_, recoveryKey) = manager.resetVault(
+                newPassphrase = newPassphrase,
+                onRecoveryKeyReady = {
+                    recoveryReady = true
+                    _generatedRecoveryKey.value = it
+                },
+            )
+            _generatedRecoveryKey.value = recoveryKey
+            stateFlow.value = manager.refreshStatus()
+            onUnlockedSync()
+        } catch (err: Exception) {
+            if (recoveryReady && err !is CancellationException) {
+                runCatching { stateFlow.value = manager.refreshStatus() }
+            }
+            throw err
+        }
     }
 
     suspend fun acknowledgeVaultChanged(passphrase: String? = null, recoveryKey: String? = null): Boolean = runAction {
@@ -174,7 +219,7 @@ class E2eeController(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (err: Exception) {
-            Log.w("GsdE2ee", "vault action failed: ${err.javaClass.simpleName}")
+            runCatching { Log.w("GsdE2ee", "vault action failed: ${err.javaClass.simpleName}") }
             _errorMessage.value = friendlyMessage(err)
             false
         } finally {
