@@ -4,6 +4,25 @@
   "releases": [
     {
       "platform": "web",
+      "version": "15.5.0",
+      "date": "2026-12-31",
+      "notable": true,
+      "headline": "Optional end-to-end encryption for synced tasks.",
+      "new": [
+        "Turn on end-to-end encryption in Settings to encrypt synced tasks on your device before they leave your browser. The sync server cannot read your tasks or recover a forgotten passphrase.",
+        "Enabling encryption creates a 56-character Recovery Key you can save to unlock your vault on another device if you forget your passphrase.",
+        "Manage your vault in Settings: change your passphrase, regenerate your Recovery Key, rotate your encryption key across all synced tasks, or export a key file for the MCP server.",
+        "GSD MCP server 2.1.0 supports end-to-end encrypted accounts with an interactive setup command and local key file."
+      ],
+      "improved": [
+        "The About page now points to MCP server 2.1.0."
+      ],
+      "fixed": [
+        "Rapid changes made in the same millisecond keep their order when they sync."
+      ]
+    },
+    {
+      "platform": "web",
       "version": "15.4.0",
       "date": "2026-12-20",
       "notable": true,
@@ -355,6 +374,25 @@
     },
     {
       "platform": "apple",
+      "version": "4.2.0",
+      "date": "2026-12-31",
+      "notable": true,
+      "headline": "Optional end-to-end encryption for synced tasks, plus Sign out everywhere.",
+      "new": [
+        "Turn on end-to-end encryption in Settings to encrypt synced tasks on your device with your own passphrase and a 56-character Recovery Key. The sync server cannot read your tasks or recover a forgotten passphrase.",
+        "Tasks captured through the Share Extension encrypt on your device before syncing once your vault is unlocked.",
+        "Reset a forgotten passphrase from an already unlocked device using Face ID, Touch ID, or your device passcode, or rotate your encryption key and export an MCP key file in Settings.",
+        "Sign out everywhere in Settings ends your GSD session across all signed-in devices."
+      ],
+      "improved": [
+        "Settings warns you before signing out if you have unsynced changes waiting to upload."
+      ],
+      "fixed": [
+        "Edits saved while another sync is in progress or behind another device's fast clock are no longer dropped."
+      ]
+    },
+    {
+      "platform": "apple",
       "version": "4.1.0",
       "date": "2026-12-20",
       "notable": true,
@@ -524,6 +562,22 @@
       "fixed": [
         "Archiving a task removes its synced copy, so it can't reappear on another device."
       ]
+    },
+    {
+      "platform": "android",
+      "version": "1.1.0",
+      "date": "2026-12-31",
+      "notable": true,
+      "headline": "Optional end-to-end encryption for synced tasks, plus Sign out everywhere.",
+      "new": [
+        "Turn on end-to-end encryption in Settings to encrypt synced tasks on your device with your own passphrase and a 56-character Recovery Key. The sync server cannot read your tasks or recover a forgotten passphrase.",
+        "Reset a forgotten passphrase from an already unlocked device using your device biometrics, or rotate your encryption key and export an MCP key JSON in Settings.",
+        "Sign out everywhere in Settings ends your GSD session across all signed-in devices."
+      ],
+      "improved": [
+        "Settings warns you before signing out if you have unsynced changes waiting to upload."
+      ],
+      "fixed": []
     },
     {
       "platform": "android",
