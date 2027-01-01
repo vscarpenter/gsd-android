@@ -1,5 +1,39 @@
 # GSD Android — progress
 
+## Resuming From Here (2026-12-31): 1.1.0 is submitted for Production
+
+- **Sent:** the owner chose Production over Alpha first, and approved the upload and the send in chat. The Chrome
+  session submitted one change at 20:11 CST: Production, 20 (1.1.0), Start full rollout. The Console read
+  "Changes in review" with quick checks running. Managed publishing is off, so approval publishes it with no
+  second step. Alpha still holds 19 (1.0.1).
+- **Next:** (1) Confirm Production serves 20 (1.1.0), then update the Play line in `CLAUDE.md` and delete
+  `docs/play/release-1.0.1-upload.md`. (2) Turn on `GSD_E2EE_ENROLL_ENABLED` on the server. Until then What's new
+  says to turn on encryption in Settings, and Settings says "Not yet enabled on this server." The owner chose to
+  ship that text. (3) Push `release/android-1.1.0` and open its PR, which needs the owner's yes.
+- **Built from:** `76d5ada` on `release/android-1.1.0`. That is `main` at `71cdc12`, the What's new entry
+  (`38e881f`), and one lint fix.
+- **The lint fix:** the first release build failed with 6 lint errors, all `context.getString` calls in
+  `E2eeSection.kt`. They now read from `LocalResources`. Android CI doesn't run `:app:lintRelease`, so #140 merged
+  without that check.
+- **Gates, forced to rerun on `38e881f`:** JVM `:core:model` 288, `:core:sync` 304, `:core:store` 108, `:app` 263,
+  963 in all. `connectedAndroidTest` on `gsd-release` (Android 16): `:app` 365, `:core:store` 108. 0 failures.
+  After the fix, `:app` JVM 263 and the 29 settings tests on the emulator passed again. Release lint has 0 errors
+  and 42 warnings.
+- **Bundle:** `build/play-release/1.1.0/gsd-1.1.0-versionCode20.aab`, 8,105,948 bytes, SHA-256
+  `6848325a30133870f18f5a3caae129efb2743c0f5030f20586dfa8deeffd991f`. Bundletool validates it, the certificate is
+  the recorded upload key (`7d88b21d`), and native libraries have 16 KB load segments. The dex holds
+  `https://api.vinny.io` and no `10.0.2.2`. `whats-new.json` has md5 `2a4701dc`, the same as the web repo's
+  `feat/e2ee-phase-2-whats-new` branch. Neither copy is on `main` yet.
+- **Smoke, signed 1.0.0 upgraded to signed 1.1.0 on the emulator:** both tasks survived, onboarding stayed away,
+  and the update cue showed. About reads "Version 1.1.0 (build 20)". Save kept a typed tag, and it survived a
+  forced restart. No crash in logcat or the crash buffer.
+- **Console walk:** Production, Create new release. The first upload dropped its connection and left no trace, and
+  the second worked. The Console read 20 (1.1.0), API 31+, target SDK 36, and moved 18 to Not included. The one
+  warning was the native debug symbols advisory. Coverage is 5,850 phones and 4,231 tablets, with 0 lost. The
+  review page now has a rollout percentage, which was already set to 100.
+- **Not checked:** signed-in sync and every encryption screen on the minified build, since the emulator has no
+  account. Nobody has run 1.1.0 on a physical phone.
+
 ## Resuming From Here (2026-12-29): 1.0.1 is submitted for the Alpha track
 
 - **Sent:** the owner approved the Alpha track and the send in chat. The Chrome session submitted one change at

@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
@@ -58,6 +59,7 @@ private enum class E2eeDialog {
 internal fun E2eeSection(container: AppContainer) {
     val gsd = LocalGsdColors.current
     val context = LocalContext.current
+    val resources = LocalResources.current
     val controller = container.e2eeController
     val state by controller.state.collectAsStateWithLifecycle()
     val busy by controller.busy.collectAsStateWithLifecycle()
@@ -227,7 +229,7 @@ internal fun E2eeSection(container: AppContainer) {
             confirmButton = {
                 TextButton(onClick = {
                     copySensitive(context, "GSD Recovery Key", key)
-                    container.settingsMessages.send(context.getString(R.string.e2ee_copied_recovery))
+                    container.settingsMessages.send(resources.getString(R.string.e2ee_copied_recovery))
                 }) { Text(stringResource(R.string.e2ee_copy)) }
             },
             dismissButton = {
@@ -260,7 +262,7 @@ internal fun E2eeSection(container: AppContainer) {
             confirmButton = {
                 TextButton(onClick = {
                     copySensitive(context, "GSD MCP Key JSON", json)
-                    container.settingsMessages.send(context.getString(R.string.e2ee_copied_mcp))
+                    container.settingsMessages.send(resources.getString(R.string.e2ee_copied_mcp))
                     controller.clearExportedMcpJson()
                 }) { Text(stringResource(R.string.e2ee_copy)) }
             },
@@ -310,7 +312,7 @@ internal fun E2eeSection(container: AppContainer) {
                 activeDialog = null
                 container.appScope.launch {
                     if (controller.changePassphrase(current, next)) {
-                        container.settingsMessages.send(context.getString(R.string.e2ee_passphrase_updated))
+                        container.settingsMessages.send(resources.getString(R.string.e2ee_passphrase_updated))
                     }
                 }
             },
@@ -322,11 +324,11 @@ internal fun E2eeSection(container: AppContainer) {
             onDismiss = { activeDialog = null },
             onConfirm = { next ->
                 activeDialog = null
-                val promptTitle = context.getString(R.string.e2ee_biometric_title)
-                val promptSub = context.getString(R.string.e2ee_biometric_subtitle)
+                val promptTitle = resources.getString(R.string.e2ee_biometric_title)
+                val promptSub = resources.getString(R.string.e2ee_biometric_subtitle)
                 container.appScope.launch {
                     if (controller.resetPassphraseWithDeviceAuth(next, promptTitle, promptSub)) {
-                        container.settingsMessages.send(context.getString(R.string.e2ee_passphrase_updated))
+                        container.settingsMessages.send(resources.getString(R.string.e2ee_passphrase_updated))
                     }
                 }
             },
