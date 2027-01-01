@@ -45,6 +45,7 @@ Requires JDK 17 or newer. Gradle provisions its own toolchain.
 ./gradlew testDebugUnitTest       # JVM suites, with the store, view-model, and editor tests under Robolectric
 ./gradlew connectedAndroidTest    # every instrumented test, needs an emulator
 ./gradlew :app:installDebug       # run it
+bash scripts/release.sh           # tests, lint, the signed Play bundle, and its checks; needs keystore.properties
 ```
 
 ## Documentation
