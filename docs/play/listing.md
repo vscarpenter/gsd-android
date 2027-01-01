@@ -34,6 +34,15 @@ exact alarm access.
 Add the Today's Focus widget to your home screen, capture a task from a launcher shortcut,
 or drag tasks between quadrants on a tablet.
 
+## 1.1.0 release notes (en-US)
+
+Production went from 1.0.0 to 1.1.0, so these notes also cover the 1.0.1 fixes. The encryption line says
+"supports" because the server decides when an account can turn it on.
+
+Sign out everywhere ends your GSD session on every signed-in device. Settings warns you before you sign out with changes that haven't synced. This version supports optional end-to-end encryption for synced tasks. Settings shows when it's available for your account.
+
+It also fixes bugs. Save keeps a tag or subtask you typed but didn't add. Replace keeps a task your backup lists but GSD can't read. A failed sync is retried, and a sign-out sticks.
+
 ## 1.0.1 release notes (en-US)
 
 This update fixes bugs. Save keeps a tag or subtask you typed but didn't add, and closing the editor asks before it discards one. Replace keeps a task your backup lists but GSD can't read, and refuses a file with nothing to import. A change that failed to sync is retried, a permission error no longer signs you out, and a sign-out sticks. Erase all data checks your session before it erases synced tasks.
